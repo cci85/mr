@@ -1466,11 +1466,13 @@ function renderK(){
   renderExBox();
 }
 function renderSegResult(){
-  const G=S.seg, c=curRun(), k=S.nf, use=SF(); $("sec-seg").hidden=false;
+  const G=S.seg, c=curRun(), k=S.nf, use=SF(); $("sec-seg").hidden=false; const FI=faInfo();
   let t='<table><thead><tr><th class="l">構面</th>'; for (let g=0;g<c.k;g++) t+='<th>集群'+(g+1)+'</th>'; t+='</tr></thead><tbody>';
   for (const j of use){
     const row=c.C.map(cc=>cc[j]), mx=Math.max(...row);
-    t+='<tr><td class="l">'+esc(flabel(j))+((S.fnames[j]||"").trim()?'<br><span class="small faint">因素'+(j+1)+'</span>':'')+'</td>';
+    const fi=FI.F[j], neg=fi.items.filter(it=>it.row[j]<0), il=a=>a.map(it=>esc(it.c.name)+'（'+f2(it.row[j])+'）').join('、');
+    t+='<tr><td class="l">'+esc(flabel(j))+((S.fnames[j]||"").trim()?'<br><span class="small faint">因素'+(j+1)+'</span>':'')
+      +'<br><span class="small faint">主導：'+(fi.pos.length?il(fi.pos):'無')+'</span>'+(neg.length?'<br><span class="small faint">負向：'+il(neg)+'</span>':'')+'</td>';
     row.forEach(v=>{ t+='<td class="'+(v>=0?"pos":"neg")+(v===mx?" max":"")+'">'+f2(v)+'</td>'; });
     t+='</tr>';
   }
@@ -1501,7 +1503,7 @@ function renderCaPrompt(){
   L.push("最後以一句話說明：以上命名與行銷策略僅依群中心值、人數與因素的主要題項提出，屬暫時性結果，各區隔的完整輪廓與目標市場選擇，有待輪廓分析完成後再確認與修正。");
   L.push("");
   L.push("二、命名規則");
-  L.push("- 命名依據已由分析工具依下列規則算出，請直接採用，不得自行改選其他因素：每個因素歸入群中心值最大的那一群；分到因素的群，以所分到的因素命名（分到兩個以上時，名稱須涵蓋這些因素）；沒有分到因素的群，以該群群中心值最小的因素（最大負值）從反面命名。若命名依據註明「以負向題的內容正面命名」，代表該構面有兩題以上負向主導變數（負荷量為負值，與構面方向相反），且該群在這些題項的原始平均數皆高於量表中點：群中心值為負即代表這群偏向負向題的內容，請改以負向題的內容正面命名，不從反面命名。");
+  L.push("- 命名依據已由分析工具依下列規則算出，請直接採用，不得自行改選其他因素：每個因素歸入群中心值最大的那一群；分到因素的群，以所分到的因素命名（分到兩個以上時，名稱須涵蓋這些因素）；沒有分到因素的群，以該群群中心值最小的因素（最大負值）從反面命名。若命名依據註明「以負向題的內容正面命名」，代表該構面有負向主導變數（負荷量為負值，與構面方向相反），且該群在這些題項的原始平均數皆高於量表中點：群中心值為負即代表這群偏向負向題的內容，請改以負向題的內容正面命名，不從反面命名。");
   L.push("- 名稱須反映消費動機上的差異，至多 8 個字，並以「群」結尾，例如「嫌貴嫌甜群」「挑選嘗試群」。");
   L.push("- 不需要每群都以兩個因素命名。");
   L.push("- 若命名依據註明「另有正值」，代表該群在該因素上也高於全體平均，只是低於另一群；命名仍依最大負值，但可在命名說明中一併提及該正值。");
@@ -1804,11 +1806,11 @@ function namingCells(C){ /* 回傳 mark[g][j]：命名依據所在的格 */
   C.forEach((row,g)=>{ if (!has[g]){ let m=use[0]; use.forEach(j=>{ if (row[j]<row[m]) m=j; }); mark[g][m]=true; } });
   return mark;
 }
-/* 以負向題正面命名：該因素有 2 題以上負向主導變數，且該群在每一題的原始平均數都高於量表中點
+/* 以負向題正面命名：該因素有負向主導變數（1 題以上），且該群在每一題的原始平均數都高於量表中點
    （0／1 題為 .5；其餘為該題在全體資料中的最小值與最大值的中間）；條件不成立時回傳 null，維持從反面命名 */
 function negPositive(c, g, j){
   const G=S.seg; if (!c||!c.lab||!G||!G.keep) return null;
-  const neg=faInfo().F[j].items.filter(it=>it.row[j]<0); if (neg.length<2) return null;
+  const neg=faInfo().F[j].items.filter(it=>it.row[j]<0); if (!neg.length) return null;
   const rows=G.keep.filter((ri,i)=>c.lab[i]===g);
   const out=neg.map(it=>{
     const ci=it.c.ci; let lo=Infinity, hi=-Infinity, s=0, n=0;
@@ -1851,7 +1853,7 @@ function renderKPrompt(){
   L.push("【分群結果】已依下列規則為每一群列出「命名依據」，請直接採用，不得自行改選其他構面：");
   L.push("1. 以最大正值為優先：每個構面都歸入群中心值最大的那一群，所有構面皆分入特定群別。");
   L.push("2. 分到構面的群，以所分到的構面命名；分到兩個以上構面時，名稱須涵蓋這些構面。");
-  L.push("3. 沒有分到任何構面的群，以該群群中心值最小的構面（最大負值）從反面命名，例如「低○○型」「輕○○型」，並檢查是否屬於條紋現象。若命名依據註明「另有正值」，代表該群在該構面上也明顯高於平均，只是低於另一群；請在該群數的優缺點中檢視這是否造成兩群難以區分，命名仍依最大負值。若命名依據註明「以負向題的內容正面命名」，代表該構面有兩題以上負向主導變數（負荷量為負值，與構面方向相反），且該群在這些題項的原始平均數皆高於量表中點：群中心值為負即代表這群偏向負向題的內容，請改以負向題的內容正面命名，不從反面命名。");
+  L.push("3. 沒有分到任何構面的群，以該群群中心值最小的構面（最大負值）從反面命名，例如「低○○型」「輕○○型」，並檢查是否屬於條紋現象。若命名依據註明「另有正值」，代表該群在該構面上也明顯高於平均，只是低於另一群；請在該群數的優缺點中檢視這是否造成兩群難以區分，命名仍依最大負值。若命名依據註明「以負向題的內容正面命名」，代表該構面有負向主導變數（負荷量為負值，與構面方向相反），且該群在這些題項的原始平均數皆高於量表中點：群中心值為負即代表這群偏向負向題的內容，請改以負向題的內容正面命名，不從反面命名。");
   L.push("4. 不需要每群都以兩個構面命名。把同一群數的各群名稱並列，檢查每個名稱是否對應獨特的構面組合；若有兩個名稱說不出差別，代表該群數可能過多。");
   L.push("");
   L.push("四、輸出格式");
