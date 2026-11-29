@@ -3,7 +3,8 @@
 // 不經任何外部程式庫，直接在瀏覽器內組成 .docx 檔下載。
 // 「〔插入圖N〕」換成工具產生的圖（PNG），下一行的圖稱置中，再接工具的圖註。
 // 用法：DocxReport.bind({ textarea, button, msg, title, nameLine, onNames, tables, figures, ready, filename, toast, append })
-// append（選用）：{textarea, title}，另一個 AI 回覆欄；有內容時接在報告最後，以 title 為節標題
+// append（選用）：{textarea, title, tableSuffix}，另一個 AI 回覆欄；有內容時接在報告最後，以 title 為節標題；
+//   回覆中以「｜」分隔的表格列會轉成表格，表號接在主報告之後，表稱為「表N　小標題＋tableSuffix」
 (() => {
   const RFONT = '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="新細明體" w:cs="Times New Roman"/>';
   const xesc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -15,12 +16,40 @@
   const cleanMd = t => t.replace(/^\s*#{1,6}\s*/, "").replace(/^\s*>\s?/, "").replace(/^\s*[-*•]\s+/, "")
     .replace(/\*\*(.+?)\*\*/g, "$1").replace(/__(.+?)__/g, "$1").trim();
   const FIG_RE = /^[〔\[［【]\s*插入圖\s*(\d+)\s*[〕\]］】]$/;
+  // 表格列：至少 3 欄，以全形「｜」或半形「|」分隔（容許頭尾的分隔符號）
+  const rowCells = l => {
+    if ((l.match(/[｜|]/g) || []).length < 2) return null;
+    const c = l.replace(/^[｜|]|[｜|]$/g, "").split(/[｜|]/).map(x => x.trim());
+    return c.length >= 3 ? c : null;
+  };
+  // grid → 與各頁「複製表格」相同格式的 HTML：欄名粗體置中；內文有超過 4 字的欄整欄靠左，其餘置中
+  function gridHtml(rows) {
+    const e = t => xesc(t), n = Math.max(...rows.map(r => r.length));
+    const L = Array.from({ length: n }, (_, k) => rows.slice(1).some(r => [...(r[k] || "")].length > 4));
+    const tr = (r, h) => "<tr>" + Array.from({ length: n }, (_, k) => r[k] || "").map((t, k) =>
+      h ? '<td style="font-weight:bold">' + e(t) + "</td>" : "<td" + (L[k] ? ' class="l"' : "") + ">" + e(t) + "</td>").join("") + "</tr>";
+    return "<table><thead>" + tr(rows[0], true) + "</thead><tbody>" + rows.slice(1).map(r => tr(r, false)).join("") + "</tbody></table>";
+  }
+  // 附加節（例如市場現況比較）：表格接續主報告的表號編號，表稱為「表N　小標題（去掉序號）＋suffix」
+  function appendBlocks(txt, title, start, suffix) {
+    const T = {}; let n = start, h = "";
+    const B = parse(txt, { title, grid: true }).map(b => {
+      if (b.t === "h0") return { t: "h1", x: b.x };
+      if (b.t === "h2") h = b.x.replace(/^\d+\s*[.．、]\s*/, "");
+      if (b.t !== "grid") return b;
+      T[n] = { cap: "表" + n + "　" + h + (suffix || ""), html: gridHtml(b.rows) };
+      return { t: "table", n: n++ };
+    });
+    return { B, T };
+  }
   function parse(txt, o) {
     let lines = String(txt || "").replace(/\r/g, "").split("\n").map(cleanMd);
     const ti = lines.findIndex(l => l === o.title);
     if (ti > 0) lines = lines.slice(ti);              // 去掉報告前的建議（例如「歸屬不明題目的內容判斷」）
     lines = lines.filter(l => l && !(o.nameLine && o.nameLine.test(l)) && !/^[-*_=]{3,}$/.test(l));
     const B = lines.map((l, i) => {
+      const cells = o.grid && rowCells(l);
+      if (cells) return cells.every(c => /^:?-{2,}:?$/.test(c)) ? null : { t: "row", c: cells };
       const m = l.match(/^[〔\[［【]\s*插入表\s*(\d+)\s*[〕\]］】]$/);
       if (m) return { t: "table", n: +m[1] };
       const g = l.match(FIG_RE);
@@ -32,7 +61,12 @@
         if (/^(\d+\s*[.．、]\s*\S|第\s*\d+\s*群\s*[：:]\s*\S)/.test(l)) return { t: "h2", x: l };
       }
       return { t: "p", x: l };
-    });
+    }).filter(Boolean);
+    // 連續的表格列（以「｜」或「|」分隔欄位）合併為一個表格：第一列為欄名
+    for (let i = 0; i < B.length; i++) if (B[i].t === "row") {
+      let j = i; while (j < B.length && B[j].t === "row") j++;
+      B.splice(i, j - i, { t: "grid", rows: B.slice(i, j).map(b => b.c) });
+    }
     if (!B.length || B[0].t !== "h0") B.unshift({ t: "h0", x: o.title });
     return B;
   }
@@ -262,8 +296,11 @@
       });
       return B;
     };
-    const apx = () => { const e = o.append && document.getElementById(o.append.textarea), v = e ? e.value : "";
-      return v.trim() ? parse(v, { title: o.append.title }).map(b => b.t === "h0" ? { t: "h1", x: b.x } : b) : []; };
+    // 附加節的表格接在主報告最大表號之後
+    const apxAll = T => { const e = o.append && document.getElementById(o.append.textarea), v = e ? e.value : "";
+      if (!v.trim()) return { B: [], T: {} };
+      const ks = Object.keys(T || {}).map(Number);
+      return appendBlocks(v, o.append.title, (ks.length ? Math.max(...ks) : 0) + 1, o.append.tableSuffix); };
     const figs = () => (o.figures && !(o.ready && !o.ready()) ? o.figures() : {}) || {};
     const status = () => {
       const v = ta.value; if (!v.trim()) { msg.textContent = ""; return; }
@@ -277,7 +314,7 @@
         + (miss.length ? "；找不到" + miss.map(n => "「〔插入表" + n + "〕」").join("") + "，該表會放在第一次提到它的段落之後" : "")
         + (noTbl.length ? "；" + noTbl.join("、") + "目前沒有表格可放，會略過" : "")
         + figMsg(B)
-        + (apx().length ? "；" + o.append.title.replace(/^（[一二三四五六七八九十]+）/, "") + "會接在最後" : "")
+        + (() => { const A = apxAll(T), nt = Object.keys(A.T).length; return A.B.length ? "；" + o.append.title.replace(/^（[一二三四五六七八九十]+）/, "") + (nt ? "（" + Object.keys(A.T).map(n => "表" + n).join("、") + "）" : "") + "會接在最後" : ""; })()
         + (o.extraMsg ? o.extraMsg() : "");
     };
     function figMsg(B) {
@@ -306,7 +343,8 @@
       const v = ta.value;
       if (!v.trim()) { toast("請先貼上 AI 回覆"); ta.focus(); return; }
       names(v);
-      const T = o.tables(), F0 = figs(), B = placeFig(place(parse(v, o), T), F0).concat(apx()), F = {};
+      const T = o.tables(), F0 = figs(), A = apxAll(T), B = placeFig(place(parse(v, o), T), F0).concat(A.B), F = {};
+      Object.assign(T, A.T);
       for (const n of Object.keys(F0)) {
         let r = null;
         if (F0[n].pngBlob) { try { const bl = await F0[n].pngBlob(); if (bl) r = { png: new Uint8Array(await bl.arrayBuffer()), w: F0[n].w, h: F0[n].h }; } catch (e) { r = null; } }
@@ -321,5 +359,5 @@
       toast("已下載 Word 報告" + (o.extraMsg ? o.extraMsg() : ""));
     });
   }
-  window.DocxReport = { bind, parse, docx };
+  window.DocxReport = { bind, parse, docx, appendBlocks };
 })();
