@@ -505,6 +505,9 @@
   .short-body textarea, .prompt-peek textarea{ width:100%; resize:vertical; padding:8px 10px; border-radius:8px; border:1px solid var(--border-strong); background:var(--surface); color:var(--ink); font-family:var(--font-body); font-size:13px; line-height:1.6; }
   .short-body textarea:focus, .prompt-peek textarea:focus{ outline:2px solid var(--accent); outline-offset:1px; }
   .prompt-peek summary{ cursor:pointer; font-size:12.5px; color:var(--ink-soft); }
+  .ai-reply-box{ margin:10px 0 18px; }
+  .ai-reply-box textarea{ width:100%; box-sizing:border-box; resize:vertical; padding:8px 10px; border-radius:8px; border:1px solid var(--border-strong); background:var(--surface); color:var(--ink); font-family:var(--font-body); font-size:13px; line-height:1.6; }
+  .ai-reply-box textarea:focus{ outline:2px solid var(--accent); outline-offset:1px; }
   .prompt-peek textarea{ margin-top:6px; background:var(--surface-2); color:var(--ink-soft); }
   .notice-ok{ background:var(--good-soft); color:var(--good); }
 
@@ -718,6 +721,11 @@
       <span class="hint small" id="full-report-note"></span>
     </div>
     <details class="prompt-peek" id="full-report-peek" hidden><summary>AI 報告指令內容</summary><textarea readonly rows="12" aria-label="AI 報告指令內容"></textarea></details>
+    <div class="ai-reply-box" id="ai-reply-box">
+      <p class="hint small"><b>貼上 AI 回覆</b>　把 AI 的完整回覆貼在下方，可直接在框內檢視與修改報告文字；按「下載 Word 報告」即取得含各競爭圖的 .docx 檔（圖由本工具產生，放在「〔插入圖N〕」的位置，圖下方接 AI 寫的圖標題，再加本工具的圖註）。已設定資料夾時，Word 報告與這裡的回覆內容會同時存進資料夾，下次開啟自動帶回。</p>
+      <textarea id="ai-reply" rows="12" placeholder="貼上 AI 的完整回覆"></textarea>
+      <div class="row-actions"><button class="btn btn-secondary" id="btn-docx" type="button">下載 Word 報告（.docx）</button><span class="hint small" id="ai-reply-msg"></span></div>
+    </div>
     <div class="seg-panel" id="seg-panel">
       <div class="seg-row">
         <label class="seg-field" for="min-rate">勾選率低於
@@ -751,6 +759,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="../omv-reader.js"></script>
+<script src="../docx-report.js"></script>
 <script>
 (function(){
   "use strict";
@@ -3156,6 +3165,22 @@
     }catch(err){ showBox(); toast('無法自動複製，指令已選取，請按 Ctrl+C（Mac 為 ⌘+C）複製'); }
   }
   document.getElementById('btn-full-report').addEventListener('click', copyFullReportPrompt);
+  /* AI 回覆 → Word 報告：圖號與 AI 報告指令相同，圖由本工具繪製 */
+  DocxReport.bind({ textarea: 'ai-reply', button: 'btn-docx', msg: 'ai-reply-msg', toast: toast, filename: '市場範圍分析報告', title: '市場範圍分析',
+    ready: function(){ return reportGroups().length > 0; },
+    notReady: '請先完成題組分析並至少納入一張圖（並排比較模式不提供 Word 報告）',
+    tables: function(){ return {}; },
+    figures: function(){
+      const F = {};
+      reportGroups().forEach(function(res){
+        const no = figNoOf(res); if (!no) return;
+        const L = computeMapLayout(res);
+        F[no] = { cap: '圖' + no + '　' + String(res.name).replace(/^[^｜]*｜/, '') + '競爭圖',
+          note: '註：圓的面積與勾選率成正比；座標為前兩個主成分的負荷量，兩者合計解釋 ' + pct1(res.explained) + ' 的變異；' + (res.seg ? 'n' : 'N') + ' = ' + res.N + '。',
+          w: L.W, h: L.H, pngBlob: function(){ return mapPngBlob(res, 3); } };
+      });
+      return F;
+    } });
   document.getElementById('pca-results').addEventListener('change', function(e){
     const cb = e.target.closest('input[data-role="rep-inc"]');
     if (!cb) return;

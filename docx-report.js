@@ -236,6 +236,7 @@
 
   /* ---------- 介面綁定 ---------- */
   // o.figures()（選用）：回傳 {1:{cap,note,svg}, …}，svg 為含 width／height 的 SVG 字串，下載時轉成 PNG 放進報告；
+  //   也可改給 {cap,note,w,h,pngBlob}：pngBlob() 回傳 PNG Blob 的 Promise，w／h 為顯示尺寸（px）；
   // o.tables()：回傳 {1:{cap,html,note}, 2:…}；html 用各頁「複製表格」的 Word 版 HTML（表格一律 10 pt、欄寬依內容自動計算，舊的 sz／widths 不再使用）
   function bind(o) {
     const ta = document.getElementById(o.textarea), btn = document.getElementById(o.button), msg = document.getElementById(o.msg);
@@ -301,7 +302,12 @@
       if (!v.trim()) { toast("請先貼上 AI 回覆"); ta.focus(); return; }
       names(v);
       const T = o.tables(), F0 = figs(), B = placeFig(place(parse(v, o), T), F0), F = {};
-      for (const n of Object.keys(F0)) { const r = await toPng(F0[n].svg); if (r) F[n] = Object.assign({}, F0[n], r); }
+      for (const n of Object.keys(F0)) {
+        let r = null;
+        if (F0[n].pngBlob) { try { const bl = await F0[n].pngBlob(); if (bl) r = { png: new Uint8Array(await bl.arrayBuffer()), w: F0[n].w, h: F0[n].h }; } catch (e) { r = null; } }
+        else r = await toPng(F0[n].svg);
+        if (r) F[n] = Object.assign({}, F0[n], r);
+      }
       if (!B.some(b => b.t === "p")) { toast("回覆中沒有可放入報告的段落"); return; }
       const d = new Date(), ds = d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
       const a = document.createElement("a"); a.href = URL.createObjectURL(docx(B, T, F)); a.download = o.filename + "_" + ds + ".docx";
