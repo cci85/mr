@@ -16,6 +16,14 @@
   const cleanMd = t => t.replace(/^\s*#{1,6}\s*/, "").replace(/^\s*>\s?/, "").replace(/^\s*[-*•]\s+/, "")
     .replace(/\*\*(.+?)\*\*/g, "$1").replace(/__(.+?)__/g, "$1").trim();
   const FIG_RE = /^[〔\[［【]\s*插入圖\s*(\d+)\s*[〕\]］】]$/;
+  // 附加節（有網路搜尋的 AI 回覆）：複製時常夾帶 Markdown 連結
+  // 「[網址](網址)」→ 網址；「[shopee](網址)」這類以網站名稱為文字的引用標籤 → 刪除；其他「[文字](網址)」→ 文字
+  const unlink = l => l.replace(/\s*\[([^\[\]]*)\]\((https?:\/\/[^\s)]*)\)/g, (m, t, u) => {
+    const sp = /^\s/.test(m) ? " " : "";
+    if (/^https?:\/\//.test(t)) return sp + u;
+    if (/^[\w.\-+ ]+$/.test(t)) return "";
+    return sp + t;
+  });
   // 表格列：至少 3 欄，以全形「｜」或半形「|」分隔（容許頭尾的分隔符號）
   const rowCells = l => {
     if ((l.match(/[｜|]/g) || []).length < 2) return null;
@@ -43,7 +51,7 @@
     return { B, T };
   }
   function parse(txt, o) {
-    let lines = String(txt || "").replace(/\r/g, "").split("\n").map(cleanMd);
+    let lines = String(txt || "").replace(/\r/g, "").split("\n").map(l => cleanMd(o.grid ? unlink(l) : l));
     const ti = lines.findIndex(l => l === o.title);
     if (ti > 0) lines = lines.slice(ti);              // 去掉報告前的建議（例如「歸屬不明題目的內容判斷」）
     lines = lines.filter(l => l && !(o.nameLine && o.nameLine.test(l)) && !/^[-*_=]{3,}$/.test(l));
