@@ -2367,8 +2367,12 @@ function renderMktPreview(){
   if (!v.trim()){ box.innerHTML=""; return; }
   let start=1; try { if (segReady()) start=Math.max(...Object.keys(segTables()).map(Number))+1; } catch(e){}
   const A=DocxReport.appendBlocks(v,MKT_TITLE,start,MKT_SUFFIX);
-  box.innerHTML=A.B.map(b=>b.t==="table"?'<p class="cap">'+esc(A.T[b.n].cap)+'</p><div class="table-scroll">'+A.T[b.n].html+'</div>'
-    :b.t==="h1"||b.t==="h2"?'<p><b>'+esc(b.x)+'</b></p>':'<p>'+esc(b.x)+'</p>').join("");
+  const one=b=>b.t==="table"?'<p class="cap">'+esc(A.T[b.n].cap)+'</p><div class="table-scroll">'+A.T[b.n].html+'</div>'
+    :b.t==="h1"||b.t==="h2"?'<p><b>'+esc(b.x)+'</b></p>':'<p>'+esc(b.x)+'</p>';
+  // 「資料來源」之後收合（只影響網頁預覽，Word 報告照常列出）
+  const si=A.B.findIndex(b=>b.t==="p"&&/^資料來源[：:]?$/.test(b.x));
+  const main=si<0?A.B:A.B.slice(0,si), src=si<0?[]:A.B.slice(si+1);
+  box.innerHTML=main.map(one).join("")+(si<0?"":'<details><summary>資料來源（'+src.length+' 筆）</summary>'+src.map(one).join("")+'</details>');
 }
 $("mkt-reply").addEventListener("input",renderMktPreview);
 $("btn-copy-k")&&$("btn-copy-k").addEventListener("click",()=>copyText($("k-prompt").textContent,"已複製群數決定指令"));
