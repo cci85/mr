@@ -373,6 +373,9 @@ footer{margin-top:28px;color:var(--ink-faint);font-size:13px}
       <button type="button" class="primary" id="btn-docx-seg">下載 Word 報告（.docx）</button>
       <span class="small" id="seg-reply-msg"></span>
     </div>
+    <h3 class="kit-h">報告用圖表</h3>
+    <p class="hint">以下圖表由本工具依分析結果產生，格式與數值不經 AI；欄名採用步驟 3 的區隔名稱，表2、表3 依步驟 4、5 的輪廓分析結果與顯著水準即時更新。表格按「複製」後可直接貼到 Word；若需要圖形，可使用圖表最下方的 AI 繪圖指令。</p>
+    <div id="kit"></div>
     <h3>AI 報告指令：市場現況比較</h3>
     <p class="hint">以上方的市場區隔分析報告為基準，比較市場上現有的做法：逐一檢視各區隔是否已有品牌鎖定類似的消費者，其廣告與社群溝通訊息、產品線、價格與通路是否對應該區隔，最後整理市場空缺與建議。比較的主角是區隔，品牌只作為佐證的例子。請先在上方貼上市場區隔分析報告的 AI 回覆；指令須貼到具備網路搜尋功能的 AI 對話，每項市場做法都會附上來源與年份。</p>
     <label class="inline">搜尋時間範圍 <input type="text" id="mkt-range" value="近 2 年" style="width:8em"></label>
@@ -387,9 +390,6 @@ footer{margin-top:28px;color:var(--ink-faint);font-size:13px}
     <p class="hint">把 AI 的完整回覆貼在下方，按上方「下載 Word 報告」時會接在市場區隔分析報告最後；各區隔的對照表會轉成 Word 表格，表號接在表3 之後。貼上後下方會顯示預覽。</p>
     <textarea id="mkt-reply" rows="6" placeholder="貼上 AI 的完整回覆"></textarea>
     <div id="mkt-preview"></div>
-    <h3 class="kit-h">報告用圖表</h3>
-    <p class="hint">以下圖表由本工具依分析結果產生，格式與數值不經 AI；欄名採用步驟 3 的區隔名稱，表2、表3 依步驟 4、5 的輪廓分析結果與顯著水準即時更新。表格按「複製」後可直接貼到 Word；若需要圖形，可使用最下方的 AI 繪圖指令。</p>
-    <div id="kit"></div>
     <div class="savebox" id="pos-box">
       <h3>知覺定位問卷資料</h3>
       <p class="hint">下一步若要製作品牌定位問卷（全體受訪者填答相同的問卷），這份資料會自動存入研究紀錄 .md；開啟<a href="../positioning-survey/">知覺定位問卷產生器</a>並選同一份研究紀錄，就會自動帶入，不必複製貼上。資料包含研究標的、競爭品牌、因素分析結果、各區隔的輪廓特徵（▲）與各區隔描述。</p>
