@@ -172,10 +172,10 @@ footer{margin-top:28px;color:var(--ink-faint);font-size:13px}
     </div>
     <div class="row">
       <label class="inline">量表題隨機微調 <input type="number" id="jit" min="0" max="30" step="5" value="10"> %</label>
-      <label class="inline">量表範圍 <input type="number" id="jit-lo" step="1" style="width:4.5em"> ～ <input type="number" id="jit-hi" step="1" style="width:4.5em"></label>
+      <label class="inline">量表範圍 <input type="number" id="jit-lo" step="1" style="width:4.5em" data-nosave> ～ <input type="number" id="jit-hi" step="1" style="width:4.5em" data-nosave></label>
       <button type="button" class="primary" id="btn-gen">產生模擬資料</button>
     </div>
-    <p class="hint small">隨機微調：每一題量表題（整數、落在量表範圍內的數值欄）有此機率上下調 1 分，不會超出量表範圍，讓原始份數很少、某些題目幾乎所有人答案相同時，模擬資料仍有足夠變異可進行因素分析；是非題與複選題的 0／1 欄不在量表範圍內，不會被微調。設為 0 即不微調。比例愈高，變異愈大，但題目之間的相關會略為降低，建議 5%～15%。量表範圍依上傳資料中量表題（已整理資料依「欄名對照表」中的數值／量表題）的最小值與最大值自動判斷，若原始作答未用到最高或最低分（例如 5 點量表沒有人選 1），請自行修正。</p>
+    <p class="hint small">隨機微調：每一題量表題（整數、落在量表範圍內的數值欄）有此機率上下調 1 分，不會超出量表範圍，讓原始份數很少、某些題目幾乎所有人答案相同時，模擬資料仍有足夠變異可進行因素分析；是非題與複選題的 0／1 欄不在量表範圍內，不會被微調。設為 0 即不微調。比例愈高，變異愈大，但題目之間的相關會略為降低，建議 5%～15%。量表範圍依上傳資料中量表題（已整理資料依「欄名對照表」中的數值／量表題）的最小值與最大值自動判斷（每次載入資料都重新判斷，不從研究紀錄帶回），若原始作答未用到最高或最低分（例如 5 點量表沒有人選 1），請自行修正。</p>
     <p class="hint small">近鄰數愈小，模擬資料愈貼近個別受訪者；愈大，混合的範圍愈廣。亂數種子相同時，同一份資料每次產生的結果相同；改變種子可得到另一組模擬資料。</p>
     <div id="gen-msg"></div>
   </section>
