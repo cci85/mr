@@ -371,12 +371,25 @@ footer{margin-top:28px;color:var(--ink-faint);font-size:13px}
       <pre class="prompt" id="seg-prompt"></pre>
     </details>
     <h3>AI 回覆與 Word 報告</h3>
-    <p class="hint">把 AI 的完整回覆貼在下方，按「下載 Word 報告」即可取得 .docx 檔：「〔插入表1〕」換成步驟 3 的表1，「〔插入表2〕」「〔插入表3〕」換成下方「報告用圖表」的表2、表3（含註）；節標題與各區隔小標題設為粗體。回覆最後若有「建議區隔名稱」，名稱會自動填入步驟 3，不放入檔案。</p>
+    <p class="hint">把 AI 的完整回覆貼在下方，按「下載 Word 報告」即可取得 .docx 檔：「〔插入表1〕」換成步驟 3 的表1，「〔插入表2〕」「〔插入表3〕」換成下方「報告用圖表」的表2、表3（含註）；節標題與各區隔小標題設為粗體。回覆最後若有「建議區隔名稱」，名稱會自動填入步驟 3，不放入檔案。下方若貼上市場現況比較的 AI 回覆，會接在報告最後，成為第（五）節。</p>
     <textarea id="seg-reply" rows="10" placeholder="貼上 AI 的完整回覆"></textarea>
     <div class="row" style="margin-top:8px">
       <button type="button" class="primary" id="btn-docx-seg">下載 Word 報告（.docx）</button>
       <span class="small" id="seg-reply-msg"></span>
     </div>
+    <h3>AI 報告指令：市場現況比較</h3>
+    <p class="hint">以上方的市場區隔分析報告為基準，比較市場上現有的做法：逐一檢視各區隔是否已有品牌鎖定類似的消費者，其廣告與社群溝通訊息、產品線、價格與通路是否對應該區隔，最後整理市場空缺與建議。比較的主角是區隔，品牌只作為佐證的例子。請先在上方貼上市場區隔分析報告的 AI 回覆；指令須貼到具備網路搜尋功能的 AI 對話，每項市場做法都會附上來源與年份。</p>
+    <label class="inline">搜尋時間範圍 <input type="text" id="mkt-range" value="近 2 年" style="width:8em"></label>
+    <div class="row">
+      <button type="button" class="primary" id="btn-copy-mkt">複製市場現況比較指令</button>
+      <span class="small" id="mkt-prompt-len"></span>
+    </div>
+    <details>
+      <summary>檢視指令內容</summary>
+      <pre class="prompt" id="mkt-prompt"></pre>
+    </details>
+    <p class="hint">把 AI 的完整回覆貼在下方，按上方「下載 Word 報告」時會接在市場區隔分析報告最後。</p>
+    <textarea id="mkt-reply" rows="6" placeholder="貼上 AI 的完整回覆"></textarea>
     <h3 class="kit-h">報告用圖表</h3>
     <p class="hint">以下圖表由本工具依分析結果產生，格式與數值不經 AI；欄名採用步驟 3 的區隔名稱，表2、表3 依步驟 4、5 的輪廓分析結果與顯著水準即時更新。表格按「複製」後可直接貼到 Word；若需要圖形，可使用最下方的 AI 繪圖指令。</p>
     <div id="kit"></div>
@@ -2177,6 +2190,52 @@ function renderSegPrompt(){
   $("seg-prompt-len").textContent=(allNamed?"":"區隔尚未全部命名・")+"共 "+text.length.toLocaleString()+" 字";
   $("sec-seg-prompt").hidden=false;
   renderKit();
+  renderMktPrompt();
+}
+/* 市場現況比較：以貼上的市場區隔分析報告為基準，請可上網搜尋的 AI 比較各區隔在市場上的現有做法 */
+function renderMktPrompt(){
+  const rep=$("seg-reply").value.trim(), ok=!!(S.seg&&curRun()&&rep);
+  $("btn-copy-mkt").disabled=!ok;
+  if (!ok){ $("mkt-prompt").textContent=""; $("mkt-prompt-len").textContent=S.seg&&curRun()?"請先在上方貼上市場區隔分析報告的 AI 回覆":""; return; }
+  const G=S.seg, c=curRun(), K=c.k, k=S.nf, fl=Array.from({length:k},(_,j)=>flabel(j)), P=S.prof&&S.prof.K===K?S.prof:null;
+  const range=$("mkt-range").value.trim()||"近 2 年", topic=$("topic").value.trim(), focal=$("focal-brand").value.trim();
+  const L=[];
+  L.push("請根據下方【市場區隔分析報告】與【區隔資料】，上網搜尋市場上現有的行銷做法，撰寫研究報告的「（五）市場現況比較」一節，檢視本研究找出的各區隔在市場上是否已有品牌鎖定類似的消費者。比較的主角是區隔，不是品牌：品牌名稱只作為佐證的例子。");
+  L.push("");
+  L.push("一、搜尋範圍");
+  L.push("- 產品類別與研究對象：依【市場區隔分析報告】判斷；若有「研究主題（研究者提供）」，以研究者提供者為準。研究主題未說明地區時，以台灣市場為主。");
+  L.push("- 時間範圍："+range+"的做法。每項做法須註明年份；無法確認年份者標示「年份不明」；超出時間範圍者不採用。");
+  L.push("- 來源：品牌官網、官方社群帳號、新聞報導、產業報告、通路商品頁等可查證的公開資料；必須實際搜尋，不得以推測或記憶代替搜尋結果。");
+  L.push("");
+  L.push("二、寫作內容（依序撰寫）");
+  L.push("1. 第一段說明比較方法：以本研究各區隔的消費動機與輪廓特徵為基準，搜尋"+range+"市場上的行銷做法，判斷各區隔是否已有品牌經營。");
+  L.push("2. 逐一撰寫各區隔，小標題沿用報告第（三）節，例如「1. ○○群（群1，35%）」，依群號排列，每個區隔一段，依序說明：(1) 市場上是否有品牌鎖定與此區隔相似的消費者（訴求相同的消費動機、對象相近），舉出一至三個例子；(2) 這些做法的廣告與社群溝通訊息，是否對應此區隔的消費動機；(3) 其產品線、價格帶與販售通路，是否符合此區隔的輪廓特徵（例如購買通路、消費頻率）；(4) 小結此區隔屬於「多個品牌經營（競爭擁擠）」「少數品牌經營」或「未找到品牌經營（市場空缺）」。搜尋不到相關做法時，寫明「未找到相關做法」，不得自行推測。");
+  L.push("3. 另起一段，以「綜合以上比較」起句，指出市場空缺與競爭擁擠的區隔，並與報告第（四）節暫定的目標市場對照，提出切入機會的建議"+(focal?"；建議站在「"+focal+"」的立場提出，並說明"+focal+"目前的做法較接近哪個區隔":"，不站在特定品牌的立場")+"。");
+  L.push("4. 最後以「資料來源」為標題，列出所有引用的來源，每筆一行，格式為「發布者（年份）。標題。網址」；內文以「（發布者，年份）」引用。");
+  L.push("");
+  L.push("三、寫作規則");
+  L.push("- 回覆第一行輸出節標題「（五）市場現況比較」，其後只輸出本節內容，不重寫報告前四節。");
+  L.push("- 採正式學術報告文體，以繁體中文撰寫，以完整段落呈現（小標題與資料來源除外），不使用條列與 Markdown 符號；用詞一律使用「變數」，不得使用「變項」。");
+  L.push("- 區隔名稱與群號沿用報告，寫為「區隔名稱（群N）」，同一段落再次提及可只寫名稱。");
+  L.push("- 不得編造品牌做法、產品、價格、年份或來源；各區隔的人數與特徵以【區隔資料】為準。");
+  L.push("- 建議一律以「建議」表述，不得使用「必須」等過於肯定的語氣。");
+  L.push("=====================");
+  L.push("【區隔資料】");
+  L.push("=====================");
+  L.push("研究主題（研究者提供）："+(topic||"未提供"));
+  L.push("本研究品牌（研究者提供）："+(focal||"未提供"));
+  L.push("各群人數："+c.N.map((x,g)=>slabel(g)+"（群"+(g+1)+"）"+x+" 人（"+Math.round(x/G.n*100)+"%）").join("、"));
+  L.push("命名依據：");
+  clusterFeats(c.C,fl,c).forEach((f,g)=>L.push("- "+slabel(g)+"（群"+(g+1)+"）："+f.basis));
+  if (P){ L.push("區隔輪廓整理（表3）："); kitT3Rows().forEach(rw=>L.push(rw[0]+"｜"+rw[1].join("｜"))); }
+  L.push("");
+  L.push("=====================");
+  L.push("【市場區隔分析報告】");
+  L.push("=====================");
+  L.push(rep);
+  const text=L.join("\n");
+  $("mkt-prompt").textContent=text;
+  $("mkt-prompt-len").textContent="共 "+text.length.toLocaleString()+" 字";
 }
 
 /* ---------- 下載 ---------- */
@@ -2332,6 +2391,9 @@ $("ex-min").addEventListener("change",()=>{ if (!S.base||!S.seg) return; if (exM
 $("ex-state").addEventListener("input",e=>loadExState(e.target.value));
 $("topic").addEventListener("input",()=>{ if (S.seg) renderSegPrompt(); });
 $("focal-brand").addEventListener("input",()=>{ if (S.seg) renderSegPrompt(); });
+$("seg-reply").addEventListener("input",renderMktPrompt);
+$("mkt-range").addEventListener("input",renderMktPrompt);
+$("btn-copy-mkt").addEventListener("click",()=>{ if ($("btn-copy-mkt").disabled) return; copyText($("mkt-prompt").textContent,"已複製市場現況比較指令，請貼到具備網路搜尋功能的 AI 對話"); });
 $("btn-copy-seg").addEventListener("click",()=>copyText($("seg-prompt").textContent,"已複製市場區隔分析報告指令"));
 function posRecMsg(r){ const m=$("pos-rec-msg"); if (!m) return; m.textContent=r?"已存入「研究紀錄_"+r+".md」":"選好資料夾並載入資料後，會自動存入研究紀錄 .md"; }
 window.addEventListener("mr-research",e=>posRecMsg(e.detail&&e.detail.research));
@@ -2349,7 +2411,7 @@ const caT=()=>{ const K=curRun().k, w=Math.floor(7000/K); return {cap:CA_CAP, ht
 DocxReport.bind({ textarea:"ca-reply", button:"btn-docx-ca", msg:"ca-reply-msg", toast, filename:"市場區隔分析報告_未含輪廓",
   title:"市場區隔分析（未含輪廓）", nameLine:/^建議區隔名稱/, onNames:segNameFill, extraMsg:segUnnamedMsg,
   ready:()=>!!(S.seg&&curRun()), notReady:"尚未完成集群分析", tables:()=>({1:caT()}) });
-DocxReport.bind({ textarea:"seg-reply", button:"btn-docx-seg", msg:"seg-reply-msg", toast, filename:"市場區隔分析報告",
+DocxReport.bind({ textarea:"seg-reply", button:"btn-docx-seg", msg:"seg-reply-msg", toast, filename:"市場區隔分析報告", append:{textarea:"mkt-reply", title:"（五）市場現況比較"},
   title:"市場區隔分析", nameLine:/^建議區隔名稱/, onNames:segNameFill, extraMsg:segUnnamedMsg,
   ready:()=>!!(S.seg&&curRun()&&S.prof&&S.prof.K===curRun().k), notReady:"尚未完成輪廓分析",
   tables:()=>{ const T={1:caT(), 3:{cap:KIT_T3_CAP, html:kitT3HTML(true), note:KIT_T3_NOTE(), sz:20}};

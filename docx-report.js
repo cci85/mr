@@ -2,7 +2,8 @@
 // 把貼上的 AI 回覆整理成段落與標題，「〔插入表N〕」換成工具產生的表格（保留合併儲存格、粗體、底線、斜體），
 // 不經任何外部程式庫，直接在瀏覽器內組成 .docx 檔下載。
 // 「〔插入圖N〕」換成工具產生的圖（PNG），下一行的圖稱置中，再接工具的圖註。
-// 用法：DocxReport.bind({ textarea, button, msg, title, nameLine, onNames, tables, figures, ready, filename, toast })
+// 用法：DocxReport.bind({ textarea, button, msg, title, nameLine, onNames, tables, figures, ready, filename, toast, append })
+// append（選用）：{textarea, title}，另一個 AI 回覆欄；有內容時接在報告最後，以 title 為節標題
 (() => {
   const RFONT = '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="新細明體" w:cs="Times New Roman"/>';
   const xesc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -261,6 +262,8 @@
       });
       return B;
     };
+    const apx = () => { const e = o.append && document.getElementById(o.append.textarea), v = e ? e.value : "";
+      return v.trim() ? parse(v, { title: o.append.title }).map(b => b.t === "h0" ? { t: "h1", x: b.x } : b) : []; };
     const figs = () => (o.figures && !(o.ready && !o.ready()) ? o.figures() : {}) || {};
     const status = () => {
       const v = ta.value; if (!v.trim()) { msg.textContent = ""; return; }
@@ -274,6 +277,7 @@
         + (miss.length ? "；找不到" + miss.map(n => "「〔插入表" + n + "〕」").join("") + "，該表會放在第一次提到它的段落之後" : "")
         + (noTbl.length ? "；" + noTbl.join("、") + "目前沒有表格可放，會略過" : "")
         + figMsg(B)
+        + (apx().length ? "；" + o.append.title.replace(/^（[一二三四五六七八九十]+）/, "") + "會接在最後" : "")
         + (o.extraMsg ? o.extraMsg() : "");
     };
     function figMsg(B) {
@@ -296,12 +300,13 @@
       img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
     });
     ta.addEventListener("input", status);
+    if (o.append && document.getElementById(o.append.textarea)) document.getElementById(o.append.textarea).addEventListener("input", status);
     btn.addEventListener("click", async () => {
       if (o.ready && !o.ready()) { toast(o.notReady || "尚未完成分析"); return; }
       const v = ta.value;
       if (!v.trim()) { toast("請先貼上 AI 回覆"); ta.focus(); return; }
       names(v);
-      const T = o.tables(), F0 = figs(), B = placeFig(place(parse(v, o), T), F0), F = {};
+      const T = o.tables(), F0 = figs(), B = placeFig(place(parse(v, o), T), F0).concat(apx()), F = {};
       for (const n of Object.keys(F0)) {
         let r = null;
         if (F0[n].pngBlob) { try { const bl = await F0[n].pngBlob(); if (bl) r = { png: new Uint8Array(await bl.arrayBuffer()), w: F0[n].w, h: F0[n].h }; } catch (e) { r = null; } }
