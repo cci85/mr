@@ -445,10 +445,15 @@
   const REC_ON = !!CONF || GEN;
   const ORDER = ["pickany", "organizer", "simulate", "simulate-clean", "group-pca", "chisq", "sample", "segment-survey",
     "factor-analysis", "segment", "segmentation", "positioning-survey", "positioning", "google-form"];
+  /* 同一份問卷衍生的檔案歸入同一份研究：去掉結尾的日期（問卷資料整理器加的 _20261129）與其後的份數 */
+  const famOf = s => { let b = String(s || ""), prev; do { prev = b; b = b.replace(/_\d{8}(?:_\d+)?$/, ""); } while (b !== prev); return b; };
   const stemOf = name => {
     let b = String(name || "").replace(/\.[^.]+$/, ""), prev;
+    const sim = /^sim_/i.test(b);
     do { prev = b; b = b.replace(/^(?:sim_clean|clean|sim|fa|seg|efa-result|cfa-result|seg-result|seg-cluster)_/i, ""); } while (b !== prev);
-    return b.replace(/_(因素分析資料|因素分數資料|集群資料|市場區隔資料|市場區隔分析結果|EFA分析結果|CFA分析結果)$/, "").replace(/[\\/:*?"<>|]/g, "_").trim();
+    b = b.replace(/_(因素分析資料|因素分數資料|集群資料|市場區隔資料|市場區隔分析結果|EFA分析結果|CFA分析結果)$/, "").replace(/_練習擴充\d+份$/, "");
+    if (sim) b = b.replace(/_\d+$/, "");   // 練習資料擴充：sim_檔名_份數
+    return famOf(b).replace(/[\\/:*?"<>|]/g, "_").trim();
   };
   const recName = r => "研究紀錄_" + r + ".md";
   const LS_R = "mr.research";
@@ -486,7 +491,7 @@
   async function resolveResearch(st) {
     const recs = await listRecords();
     for (const f of recs) {
-      try { const { data } = parseRecord(await (await f.get()).text()); if ((data.files || []).includes(st)) return { r: f.name.slice(5, -3), how: "map" }; } catch (e) {}
+      try { const { data } = parseRecord(await (await f.get()).text()); if ((data.files || []).some(x => famOf(x) === st)) return { r: f.name.slice(5, -3), how: "map" }; } catch (e) {}
     }
     if (recs.some(f => f.name === recName(st))) return { r: st, how: "same" };
     const cur = localStorage.getItem(LS_R);
