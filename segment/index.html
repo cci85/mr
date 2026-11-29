@@ -349,18 +349,9 @@ footer{margin-top:28px;color:var(--ink-faint);font-size:13px}
     <div id="anova-out"></div>
   </section>
 
-  <section class="panel" id="sec-dl" aria-labelledby="h10s" hidden>
-    <h2 id="h10s"><span class="step">6</span>下載結果</h2>
-    <div class="row">
-      <button type="button" id="dl-data">下載市場區隔資料檔（含輪廓分析設定）</button>
-      <button type="button" id="dl-result">下載分析結果 Excel</button>
-    </div>
-    <p class="hint small">資料檔在上傳的因素分析資料後方加上各因素分數（迴歸法，平均數 0、標準差 1；以因素名稱為欄名）、「集群」與「區隔名稱」欄，並保留「欄名對照表」「題組」與「因素分析設定」工作表，另存「分析設定」工作表；下次上傳這個資料檔，會自動還原採用的群數、區隔名稱、輪廓變數的勾選、顯著水準與研究主題，可直接接續輪廓分析。因缺漏而排除的受訪者，這些欄位為空白。分析結果檔包含 EFA 負荷量、特徵值、適切性檢定、群中心值、群數比較與輪廓分析（卡方分析與變異數分析，含 Games-Howell 事後比較）。</p>
-  </section>
-
   <!-- 11 市場區隔分析報告指令 -->
   <section class="panel" id="sec-seg-prompt" aria-labelledby="h11s" hidden>
-    <h2 id="h11s"><span class="step">7</span>AI 報告指令：市場區隔分析報告（修正版）</h2>
+    <h2 id="h11s"><span class="step">6</span>AI 報告指令：市場區隔分析報告（修正版）</h2>
     <p class="hint">指令已自動填入集群分析（各群人數、群中心值、命名依據與主要題項）、輪廓分析的檢定結果，以及表3 的區隔輪廓整理；AI 會撰寫完整的市場區隔分析報告：建立市場區隔、輪廓分析、市場區隔之行銷策略，並提出暫定的目標市場。產品類別會由題目內容判斷；若資料由問卷資料整理器產生，研究對象會由篩選題判斷。</p>
     <label for="topic"><b>研究主題（選填）</b></label>
     <textarea id="topic" placeholder="可貼上問卷開頭的說明文字，或簡述產品類別、研究對象與研究目的，例：本問卷旨在瞭解您對即飲包裝綠茶的看法與消費行為……"></textarea>
@@ -770,7 +761,7 @@ function loadSheet(name){
   S.selected=new Set(); S.userNf=false; S.fnames=[]; S.seg=null; S.base=null; S.useF=null; S.segEx=[]; S.facOff=new Set(); S.exNote=""; S.userK=false; S.excluded=new Set(); S.exHist=[]; S.kept=new Set(); S.segNames={};
   S.userCut=false;
   const fa=readSheetCfg(S.wb,"因素分析設定"), sg=readSheetCfg(S.wb,"分析設定");
-  if (!fa||!fa.efa||!fa.items){ const isRaw=S.headers.some(h=>/^(時間戳記|timestamp)$/i.test(h))&&!S.wb.Sheets["欄名對照表"]; $("src-sum").innerHTML=isRaw?'<div class="notice bad"><b>這是 Google 表單的原始回覆。</b>複選題尚未拆成 0／1 欄，題項也尚未依量表分組。請先以<a href="../organizer/">問卷資料整理器</a>整理，再到<a href="../factor-analysis/">因素分析工具</a>完成探索性因素分析（EFA），下載「因素分析資料檔」後上傳到這裡。</div>':'<div class="notice bad">這個檔案沒有 EFA 結果。請先到<a href="../factor-analysis/">因素分析工具</a>完成探索性因素分析（EFA），下載「因素分析資料檔」後再上傳；若要使用含因素分析步驟的一頁式流程，請改用<a href="../segmentation/">舊版市場區隔分析</a>。</div>'; $("dz-label").textContent="已上傳："+S.fileName; hideFrom("sec-adequacy"); ["sec-k","sec-seg","sec-prof","sec-anova","sec-dl","sec-seg-prompt"].forEach(x=>$(x).hidden=true); return; }
+  if (!fa||!fa.efa||!fa.items){ const isRaw=S.headers.some(h=>/^(時間戳記|timestamp)$/i.test(h))&&!S.wb.Sheets["欄名對照表"]; $("src-sum").innerHTML=isRaw?'<div class="notice bad"><b>這是 Google 表單的原始回覆。</b>複選題尚未拆成 0／1 欄，題項也尚未依量表分組。請先以<a href="../organizer/">問卷資料整理器</a>整理，再到<a href="../factor-analysis/">因素分析工具</a>完成探索性因素分析（EFA），下載「因素分析資料檔」後上傳到這裡。</div>':'<div class="notice bad">這個檔案沒有 EFA 結果。請先到<a href="../factor-analysis/">因素分析工具</a>完成探索性因素分析（EFA），下載「因素分析資料檔」後再上傳；若要使用含因素分析步驟的一頁式流程，請改用<a href="../segmentation/">舊版市場區隔分析</a>。</div>'; $("dz-label").textContent="已上傳："+S.fileName; hideFrom("sec-adequacy"); ["sec-k","sec-seg","sec-prof","sec-anova","sec-seg-prompt"].forEach(x=>$(x).hidden=true); return; }
   const cfg=Object.assign({},fa,sg?{K:sg.K,segNames:sg.segNames,prof:sg.prof,alpha:sg.alpha,onlySig:sg.onlySig,topic:sg.topic,focalBrand:sg.focalBrand,useF:sg.useF,segEx:sg.segEx,exMode:sg.exMode,exMin:sg.exMin,facOff:sg.facOff}:{});
   cfg.added=[...new Set([].concat(fa.added||[],sg&&sg.added||[]).filter(h=>!(fa.cfa&&fa.cfa.cons||[]).some(c=>c.col===h)))];
   S.fa=fa;
@@ -878,7 +869,7 @@ function renderGroups(){
 }
 
 /* ---------- 分析 ---------- */
-const SECS=["sec-adequacy","sec-eigen","sec-load","sec-prompt","sec-k","sec-seg","sec-prof","sec-anova","sec-dl","sec-seg-prompt"];
+const SECS=["sec-adequacy","sec-eigen","sec-load","sec-prompt","sec-k","sec-seg","sec-prof","sec-anova","sec-seg-prompt"];
 function hideFrom(id){ SECS.slice(SECS.indexOf(id)).forEach(s=>$(s).hidden=true); if (id==="sec-adequacy") S.seg=null; }
 function analyze(){
   const msg=$("item-msg");
@@ -934,7 +925,7 @@ function compute(){
     if (a.best!==b.best) return a.best-b.best;
     return Math.abs(b.row[b.best])-Math.abs(a.row[a.best]);
   });
-  renderLoadings(); renderPrompt(); renderNames(); $("sec-dl").hidden=false; runSeg();
+  renderLoadings(); renderPrompt(); renderNames(); runSeg();
 }
 
 /* ---------- 呈現 ---------- */
@@ -1903,7 +1894,7 @@ function renderKPrompt(){
   $("k-prompt-len").textContent=(use.some(j=>fl[j]==="因素"+(j+1))?"因素尚未全部命名・":"")+"共 "+text.length.toLocaleString()+" 字";
 }
 
-/* ---------- 報告用圖表（步驟 7） ---------- */
+/* ---------- 報告用圖表（步驟 6） ---------- */
 const W_STYLE=(extra)=>'font-family:\'Times New Roman\',\'新細明體\',serif;font-size:10pt;color:#000;padding:1pt 4pt;vertical-align:middle;border:1px solid #000;mso-line-height-rule:at-least;line-height:0pt;margin:0;'+(extra||"");
 function optLabel(pc){ const n=String(pc.name), rest=n.replace(new RegExp("^"+(pc.prefix||"")+"\\d*"),"").replace(/^[\s_\-－—．.、:：]+/,""); return rest||n; }
 function catLabel(t){ return String(t).replace(/^\s*\d+\s*[.．、)）]\s*/,"")||String(t); }
@@ -2250,62 +2241,6 @@ function renderMktPrompt(){
 function round(x,d){ const m=Math.pow(10,d); return Math.round(x*m)/m; }
 function stamp(){ return S.fileName.replace(/\.(xlsx|csv|omv)$/i,"").replace(/_(因素分析資料|因素分數資料|集群資料|市場區隔資料|市場區隔分析結果|EFA分析結果|CFA分析結果)$/,"").replace(/^(?:(?:fa|seg|efa-result|cfa-result|seg-result|seg-cluster)_)+/,""); }
 function outName(prefix){ return prefix+"_"+stamp()+".xlsx"; }
-function loadingSheets(wb){
-  const r=S.res, k=S.nf, p=r.cols.length, sol=r.sol;
-  const fh=Array.from({length:k},(_,j)=>flabel(j));
-  const a1=[["題項","題目內容","平均數"].concat(fh).concat(["共同性","獨特性","主要負荷因素"])];
-  r.order.forEach(it=>a1.push([it.c.name,it.c.stem||"",round(it.mean,3)].concat(it.row.map(x=>round(x,3))).concat([round(it.comm,3),round(it.uniq,3),it.dom?flabel(it.best)+(it.row[it.best]<0?"（負向）":""):(it.neg.length?"負負荷（"+it.neg.map(j=>flabel(j)).join("、")+"）":"主要負荷量未達門檻值")])));
-  let cum=0;
-  a1.push([]); a1.push(["轉軸後解釋變異量 (%)","",""].concat(sol.ss.map(v=>round(v/p*100,2))));
-  a1.push(["累積解釋變異量 (%)","",""].concat(sol.ss.map(v=>{ cum+=v/p; return round(cum*100,2); })));
-  a1.push([]); a1.push(["萃取方法：主成分分析；轉軸方法：Varimax（Kaiser 常態化）；門檻值 "+fcut(r.cut.v)+"（"+r.cut.why+"）"]);
-  if (S.exHist.length) a1.push(["已剔除題目（依剔除順序）："+S.exHist.map(x=>x.name+"（"+x.reason+"："+x.loadTxt+"）").join("、")]);
-  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a1),"轉軸後負荷量");
-  const a2=[["成分","特徵值","解釋變異量 (%)","累積解釋變異量 (%)","保留"]]; cum=0;
-  r.eig.forEach((e,i)=>{ cum+=e.value/p; a2.push(["第 "+(i+1)+" 成分",round(e.value,3),round(e.value/p*100,2),round(cum*100,2),i<k?"是":""]); });
-  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a2),"特徵值");
-  const a=r.adq;
-  const a3=[["項目","數值"],["有效樣本數",r.n],["排除缺漏樣本數",r.dropped],["KMO",a.kmo!=null?round(a.kmo,3):"無法計算"],
-    ["Bartlett χ²",a.bartlett?round(a.bartlett.chi,2):"無法計算"],["Bartlett df",a.bartlett?a.bartlett.df:""],["Bartlett p",a.bartlett?(a.bartlett.p<.001?"< .001":round(a.bartlett.p,3)):""]];
-  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a3),"適切性檢定");
-}
-function segSheets(wb){
-  if (!S.seg||!curRun()) return;
-  const G=S.seg, c=curRun(), k=S.nf;
-  const a1=[["構面","因素"].concat(c.N.map((_,g)=>slabel(g)))];
-  for (const j of SF()) a1.push([flabel(j),"因素"+(j+1)].concat(c.C.map(cc=>round(cc[j],3))));
-  a1.push(["人數",""].concat(c.N)); a1.push(["比例 (%)",""].concat(c.N.map(x=>round(x/G.n*100,1))));
-  a1.push([]); a1.push(["K 平均法，"+c.k+" 群；分群變數為標準化因素分數"+segVarTxt()+"；有效樣本 "+G.n+" 筆"]);
-  if (segExTxt()) a1.push(["排除離群值："+segExTxt()]);
-  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a1),"群中心值");
-  const a2=[["群數","組內平方和","平均輪廓係數","最小群人數","最小群比例 (%)","建議","採用"]];
-  G.runs.forEach(x=>a2.push([x.k,round(x.sse,1),round(x.sil,3),Math.min(...x.N),round(x.minP*100,1),x===G.sugg?"是":"",x.k===c.k?"是":""]));
-  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a2),"群數比較");
-  const P=S.prof;
-  if (P&&P.list.length){
-    const K=P.K, cls=Array.from({length:K},(_,g)=>slabel(g));
-    const a3=[["變數","檢定","類別／選項"].concat(cls).concat(["全體平均／人數","統計量","df","p","達顯著"])];
-    P.list.forEach(x=>{
-      const t=x.test, sig=x.sig?"是":"";
-      if (x.type==="num"){
-        a3.push([x.pc.name+(isIndex(x.pc)?"（CFA 指標）":""),"變異數分析","標準化平均數"].concat(x.zmeans.map(v=>v==null?"":round(v,3))).concat([0,t?"F = "+t.F.toFixed(3):"",t?t.df1+", "+t.df2:"",t?round(t.p,4):"",sig]));
-        a3.push(["","","原始平均數"].concat(x.means.map(v=>v==null?"":round(v,3))).concat([round(x.overall,3),"","","",""]));
-        if (x.sig) a3.push(["","","Games-Howell 事後比較",x.gh.length?x.gh.map(ghTxt).join("、"):"沒有任何兩群的平均數差異達顯著"]);
-      } else {
-        x.rows.forEach((row,ri)=>a3.push([profLabel(x.pc),"卡方檢定",x.type==="bin"?"勾選者 (%)":row.level+" (%)"].concat(row.pct.map((v,g)=>v==null?"":round(v*100,1)+(row.mark[g]>0?" ▲":row.mark[g]<0?" ▽":""))).concat([row.n]).concat(ri===0?[t?"χ² = "+t.chi.toFixed(3):"",t?t.df:"",t?round(t.p,4):"",sig]:["","","",""])));
-        a3.push(["","","全體（各區隔比例 %）"].concat(x.share.map(v=>v==null?"":round(v*100,1))).concat([x.n,"","","",""]));
-      }
-    });
-    a3.push([]); a3.push(["顯著水準 α = "+fp(P.a)+"；卡方檢定的百分比以輪廓變數為條件（該類別或勾選者分布在各集群的比例，列合計 100%），請與「全體（各區隔比例）」比較；▲／▽表示整體檢定達顯著，且指數（觀察次數 ÷ 期望次數 × 100）≥ "+IDX_HI+" 或 ≤ "+IDX_LO+"，該類別的受訪者落在該群的比例明顯高於／低於全體；類別人數未達 "+MIN_N+" 人者僅供參考"]);
-    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a3),"輪廓分析");
-  }
-}
-function dlResult(){
-  if (!S.res) return;
-  const wb=XLSX.utils.book_new();
-  loadingSheets(wb); segSheets(wb);
-  XLSX.writeFile(wb,outName("seg-result"));
-}
 function dlData(suffix){
   const r=S.res; if (!r) return; const k=S.nf;
   const F=Stats.scores(r.z,r.sol.loadings);
@@ -2385,10 +2320,8 @@ $("btn-kaiser").addEventListener("click",()=>{ if (!S.res) return; S.nf=S.res.ka
 $("cut").addEventListener("change",()=>{ S.userCut=true; compute(); });
 $("xgap").addEventListener("change",()=>{ if (S.res) compute(); });
 $("hide-low").addEventListener("change",()=>{ if (S.res) renderLoadings(); });
-$("dl-data").addEventListener("click",()=>dlData("市場區隔資料"));
 $("dl-data-fa").addEventListener("click",()=>dlData("因素分數資料"));
 $("dl-data-ca").addEventListener("click",()=>dlData("集群資料"));
-$("dl-result").addEventListener("click",dlResult);
 $("alpha").addEventListener("input",()=>{ if (S.seg){ renderProfile(true); renderSegPrompt(); } });
 $("only-sig").addEventListener("change",()=>{ if (S.seg) renderProfile(true); });
 document.querySelectorAll('input[name="exmode"]').forEach(i=>i.addEventListener("change",()=>{
