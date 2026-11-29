@@ -1441,12 +1441,13 @@
     groupsResolved().forEach(g => {
       const sel = new Set(g.selected.map(c => c.key));
       const rateOf = c => N ? c.vec.reduce((a, b) => a + b, 0) / N : 0;
-      const candidates = g.selected.filter(c => rateOf(c) >= state.minRate - 1e-9 && rateOf(c) > 0 && rateOf(c) < 1);
+      const candidates = g.selected.filter(c => !isNoneOpt(c.label) && rateOf(c) >= state.minRate - 1e-9 && rateOf(c) > 0 && rateOf(c) < 1);
       const enough = candidates.length >= 1;
       g.cols.forEach(c => {
         const n = c.vec.reduce((a, b) => a + b, 0), r = rateOf(c);
         let reason = '';
         if (!sel.has(c.key)) reason = '步驟 3 取消勾選';
+        else if (isNoneOpt(c.label)) reason = '「以上皆非」「其他」類選項不列入分析';
         else if (r < state.minRate - 1e-9) reason = '全體勾選率低於 ' + minRateText();
         else if (r <= 0 || r >= 1) reason = '勾選率為 0% 或 100%';
         else if (!enough) reason = '此題組沒有可分析的選項';
@@ -1519,8 +1520,9 @@
       const items = g.cols.map((c, ci) => {
         const n = c.vec.reduce((a, b) => a + b, 0);
         const sh = state.short[c.label];
-        const isLow = N && n / N < state.minRate - 1e-9;
-        return '<label class="pick' + (n === 0 ? ' zero' : '') + (isLow ? ' low' : '') + '" title="' + (isLow ? '全體勾選率低於 ' + minRateText() + '，不納入分析' : '') + '"><input type="checkbox" id="gopt-' + gi + '-' + ci + '" data-gi="' + gi + '" data-ci="' + ci + '"' + (sel.has(c.key) ? ' checked' : '') + '>' +
+        const isNone = isNoneOpt(c.label);
+        const isLow = isNone || (N && n / N < state.minRate - 1e-9);
+        return '<label class="pick' + (n === 0 ? ' zero' : '') + (isLow ? ' low' : '') + '" title="' + (isNone ? '「以上皆非」「其他」類選項不列入分析' : isLow ? '全體勾選率低於 ' + minRateText() + '，不納入分析' : '') + '"><input type="checkbox" id="gopt-' + gi + '-' + ci + '" data-gi="' + gi + '" data-ci="' + ci + '"' + (sel.has(c.key) ? ' checked' : '') + '>' +
           '<span class="pick-label">' + escapeHtml(sh || c.label) + (sh ? '<span class="pick-full">' + escapeHtml(c.label) + '</span>' : '') + '</span>' +
           '<span class="pick-rate">' + (N ? pct1(n / N) : '—') + '</span></label>';
       }).join('');
@@ -1797,7 +1799,7 @@
     }
     const qs = groups.map(g => ({ id: g.src, name: g.letter + '｜' + g.dispName }));
     const columns = [], vecs = [];
-    groups.forEach((g, gi) => g.selected.forEach(c => { columns.push({ qId: qs[gi].id, qName: qs[gi].name, option: dispLabel(c.label), full: c.label, overallRate: N ? c.vec.reduce((a, b) => a + b, 0) / N : 0 }); vecs.push(c.vec); }));
+    groups.forEach((g, gi) => g.selected.forEach(c => { columns.push({ qId: qs[gi].id, qName: qs[gi].name, option: dispLabel(c.label), full: c.label, none: isNoneOpt(c.label), overallRate: N ? c.vec.reduce((a, b) => a + b, 0) / N : 0 }); vecs.push(c.vec); }));
     const matrix = [], rowsMeta = [];
     for (let r = 0; r < N; r++){
       matrix.push(vecs.map(v => v[r]));
@@ -1918,6 +1920,8 @@
   function fmtPct(v){ return v == null ? '—' : (v * 100).toFixed(1) + '%'; }
   function fmtNum(v, k){ return v == null ? '—' : v.toFixed(k); }
   function safeName(s){ return String(s).replace(/[\\/:*?"<>|]/g, '_').slice(0, 60); }
+  const NONE_OPT_RE=/^[\s□☐•\-－\d.．、]*(以上皆非|以上皆無|其他(?=$|[\s（(:：_\-－、,，．.]))/;
+  function isNoneOpt(label){ return NONE_OPT_RE.test(String(label || '').trim()); }
   function minRateText(){ return (Math.round(state.minRate * 1000) / 10) + '%'; }
   function naturalSort(a, b){ return a.localeCompare(b, 'zh-Hant', { numeric: true }); }
   const SMALL_N = 30;
@@ -2078,9 +2082,9 @@
     return d.columns.map((c, idx) => Object.assign({ idx: idx }, c)).filter(c => c.qId === qid);
   }
   function splitByThreshold(cols){
-    const keep = [], low = [];
-    cols.forEach(c => { if ((c.overallRate != null ? c.overallRate : 1) < state.minRate - 1e-9) low.push(c); else keep.push(c); });
-    return { keep: keep, low: low };
+    const keep = [], low = [], none = [];
+    cols.forEach(c => { if (c.none) none.push(c); else if ((c.overallRate != null ? c.overallRate : 1) < state.minRate - 1e-9) low.push(c); else keep.push(c); });
+    return { keep: keep, low: low, none: none };
   }
   function varLabel(v){
     if (!v) return '';
@@ -2124,7 +2128,7 @@
       tests.push(t);
     }));
     return { kind: 'mm', req: req, nameA: varLabel(req.a), nameB: varLabel(req.b), N: N,
-      optionsA: A.keep.map(c => c.option), optionsB: B.keep.map(c => c.option), lowA: A.low, lowB: B.low,
+      optionsA: A.keep.map(c => c.option), optionsB: B.keep.map(c => c.option), lowA: A.low, lowB: B.low, noneA: A.none, noneB: B.none,
       counts: counts, rowMarg: rowMarg, colMarg: colMarg, tests: tests, method: req.method, alpha: req.alpha, seg: segDescription() };
   }
 
@@ -2171,11 +2175,17 @@
       t.cells.forEach(cell => { cell.sig = t.p < req.alpha && cell.adjRes != null && Math.abs(cell.adjRes) >= z; });
       return t;
     });
-    return { kind: 'sm', req: req, nameA: col, nameB: varLabel(req.b), N: N, cats: cats, catN: catN, lowB: B.low,
+    return { kind: 'sm', req: req, nameA: col, nameB: varLabel(req.b), N: N, cats: cats, catN: catN, lowB: B.low, noneB: B.none,
       tests: tests, method: req.method, alpha: req.alpha, seg: segDescription() };
   }
 
   /* ---------- rendering ---------- */
+  /* 複選題的「以上皆非」「以上皆無」「其他」類選項不列入分析 */
+  function noneNotice(list, label){
+    if (!list || !list.length) return '';
+    return '<div class="notice notice-info">「' + escapeHtml(label) + '」中「以上皆非」「其他」類選項不列入分析：' +
+      list.map(c => '「' + escapeHtml(c.option) + '」').join('、') + '</div>';
+  }
   function lowNotice(list, label){
     if (!list || !list.length) return '';
     return '<div class="notice notice-info">「' + escapeHtml(label) + '」中全體勾選率低於 ' + minRateText() + ' 的選項未納入分析：' +
@@ -2198,7 +2208,7 @@
     const nSmall = testable.filter(t => t.minExp < 5).length;
     const nRaw = testable.filter(t => t.p < alpha).length;
     let html = cardHead(res, escapeHtml(res.nameA) + ' × ' + escapeHtml(res.nameB));
-    html += smallNNotice(res) + lowNotice(res.lowA, res.nameA) + lowNotice(res.lowB, res.nameB);
+    html += smallNNotice(res) + noneNotice(res.noneA, res.nameA) + noneNotice(res.noneB, res.nameB) + lowNotice(res.lowA, res.nameA) + lowNotice(res.lowB, res.nameB);
 
     /* ① 共同勾選次數表 */
     html += '<h4 class="sub-h">① 共同勾選次數表</h4>';
@@ -2274,7 +2284,7 @@
     const testable = T.filter(t => t.testable);
     const nSig = testable.filter(t => t.p < alpha).length;
     let html = cardHead(res, escapeHtml(res.nameA) + ' × ' + escapeHtml(res.nameB));
-    html += smallNNotice(res) + lowNotice(res.lowB, res.nameB);
+    html += smallNNotice(res) + noneNotice(res.noneB, res.nameB) + lowNotice(res.lowB, res.nameB);
     if (k < 2) return html + '<div class="notice notice-warn">「' + escapeHtml(res.nameA) + '」在目前條件下只有 ' + k + ' 個類別，無法檢定。</div>';
 
     /* ① 交叉表 */
