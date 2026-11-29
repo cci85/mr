@@ -1920,7 +1920,7 @@
   function fmtPct(v){ return v == null ? '—' : (v * 100).toFixed(1) + '%'; }
   function fmtNum(v, k){ return v == null ? '—' : v.toFixed(k); }
   function safeName(s){ return String(s).replace(/[\\/:*?"<>|]/g, '_').slice(0, 60); }
-  const NONE_OPT_RE=/^[\s□☐•\-－\d.．、]*(以上皆非|以上皆無|其他(?=$|[\s（(:：_\-－、,，．.]))/;
+  const NONE_OPT_RE=/^[\s□☐•\-－\d.．、]*(以上(?:皆|都|均|全)(?:非|無|沒|不)|其他(?=$|[\s（(:：_\-－、,，．.]))/;
   function isNoneOpt(label){ return NONE_OPT_RE.test(String(label || '').trim()); }
   function minRateText(){ return (Math.round(state.minRate * 1000) / 10) + '%'; }
   function naturalSort(a, b){ return a.localeCompare(b, 'zh-Hant', { numeric: true }); }
@@ -2180,7 +2180,7 @@
   }
 
   /* ---------- rendering ---------- */
-  /* 複選題的「以上皆非」「以上皆無」「其他」類選項不列入分析 */
+  /* 複選題的「以上皆非」「以上皆無」「以上皆不符合」「以上都不是」「其他」類選項不列入分析 */
   function noneNotice(list, label){
     if (!list || !list.length) return '';
     return '<div class="notice notice-info">「' + escapeHtml(label) + '」中「以上皆非」「其他」類選項不列入分析：' +

@@ -323,8 +323,8 @@ function buildVars(){
   if (!V.some(v=>v.auto==="demo")) V.forEach(v=>{ if (v.auto) v.auto=DEMO_RE.test(v.title+" "+(v.q||""))?"demo":"behav"; });
   S.vars=V.filter(v=>v.kind!=="mc"||v.cols.length).sort((a,b)=>a.order-b.order);
 }
-/* 複選題的「以上皆非」「以上皆無」「其他」類選項不列入分析 */
-const NONE_OPT_RE=/^[\s□☐•\-－\d.．、]*(以上皆非|以上皆無|其他(?=$|[\s（(:：_\-－、,，．.]))/;
+/* 複選題的「以上皆非」「以上皆無」「以上皆不符合」「以上都不是」「其他」類選項不列入分析 */
+const NONE_OPT_RE=/^[\s□☐•\-－\d.．、]*(以上(?:皆|都|均|全)(?:非|無|沒|不)|其他(?=$|[\s（(:：_\-－、,，．.]))/;
 function isNoneOpt(t){ return !!t&&NONE_OPT_RE.test(String(t)); }
 function exclNote(v){ return v&&v.excl&&v.excl.length?"「"+v.excl.join("」「")+"」選項不列入分析。":""; }
 const DEMO_RE=/性別|年齡|年紀|年級|學院|科系|系所|職業|職務|工作|行業|所得|收入|薪資|月薪|零用錢|可支配|學歷|教育|居住|住在|地區|縣市|婚姻|家庭|子女|小孩|身分|宗教|出生/;

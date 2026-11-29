@@ -1606,8 +1606,8 @@ async function copyCaTable(){
 
 /* ---------- 輪廓分析 ---------- */
 const SKIP_RE=/時間戳記|timestamp|學號|姓名|電話|手機|e-?mail|信箱|地址|^id$/i;
-/* 複選題的「以上皆非」「以上皆無」「其他」類選項不列入分析 */
-const NONE_OPT_RE=/^[\s□☐•\-－\d.．、]*(以上皆非|以上皆無|其他(?=$|[\s（(:：_\-－、,，．.]))/;
+/* 複選題的「以上皆非」「以上皆無」「以上皆不符合」「以上都不是」「其他」類選項不列入分析 */
+const NONE_OPT_RE=/^[\s□☐•\-－\d.．、]*(以上(?:皆|都|均|全)(?:非|無|沒|不)|其他(?=$|[\s（(:：_\-－、,，．.]))/;
 function isNoneOpt(t){ return !!t&&NONE_OPT_RE.test(String(t)); }
 function noneNote(){ return S.profNone&&S.profNone.length?'<p class="hint small">複選題的「以上皆非」「其他」類選項不列入分析：'+S.profNone.map(esc).join("、")+'。</p>':""; }
 function detectProfile(){
