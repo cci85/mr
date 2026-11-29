@@ -216,7 +216,7 @@ footer{margin-top:28px;color:var(--ink-faint);font-size:13px}
 
   <!-- 5 負荷量 -->
   <section class="panel" id="sec-load" aria-labelledby="h5s" hidden>
-    <h2 id="h5s"><span class="step">5</span>轉軸後負荷量與因素命名</h2>
+    <h2 id="h5s"><span class="step">5</span>轉軸後負荷量</h2>
     <p class="hint">萃取方法為主成分分析，轉軸方法為 Varimax（Kaiser 常態化）。題項依主要負荷所在的因素排列，同一因素內依負荷量由高到低。</p>
     <div class="row">
       <label class="inline">門檻值
@@ -239,15 +239,12 @@ footer{margin-top:28px;color:var(--ink-faint);font-size:13px}
     </div>
     <div id="load-msg"></div>
     <div id="cand"></div>
-    <h3>因素命名</h3>
-    <p class="hint">請為每個因素命名，名稱會用於後續的群中心值表與市場區隔報告。可以先複製步驟 6 的指令請 AI 命名，再把 AI 建議的名稱填回這裡；欄位下方列出該因素負荷量最高的主導變數供參考。</p>
-    <div class="fnames" id="fnames"></div>
   </section>
 
   <!-- 6 AI 指令 -->
   <section class="panel" id="sec-prompt" aria-labelledby="h6s" hidden>
     <h2 id="h6s"><span class="step">6</span>AI 報告指令：因素分析報告</h2>
-    <p class="hint">指令會隨上方設定即時更新。複製後貼到 AI 對話中，AI 會撰寫因素分析報告：資料適宜性、萃取方法與被剔除的題項、各因素的主導變數與命名，以及哪個因素最受認同。行銷意涵留待步驟 11 輪廓分析完成後再撰寫。請把 AI 建議的因素名稱填回步驟 5。</p>
+    <p class="hint">指令會隨上方設定即時更新。複製後貼到 AI 對話中，AI 會撰寫因素分析報告：資料適宜性、萃取方法與被剔除的題項、各因素的主導變數與命名，以及哪個因素最受認同。行銷意涵留待步驟 11 輪廓分析完成後再撰寫。請把 AI 建議的因素名稱填入下方的因素命名。</p>
     <div class="row">
       <button type="button" class="primary" id="btn-copy">複製因素分析報告指令</button>
       <span class="small" id="prompt-len"></span>
@@ -257,12 +254,15 @@ footer{margin-top:28px;color:var(--ink-faint);font-size:13px}
       <pre class="prompt" id="prompt"></pre>
     </details>
     <div class="replybox">
-      <b>貼上 AI 回覆</b>　把 AI 的完整回覆貼在下方：最後一行的建議因素名稱會自動填入步驟 5，表1 同步更新；按「下載 Word 報告」即可取得含表1 的 .docx 檔（報告前的建議與建議因素名稱不放入檔案）。
+      <b>貼上 AI 回覆</b>　把 AI 的完整回覆貼在下方：最後一行的建議因素名稱會自動填入下方的因素命名，表1 同步更新；按「下載 Word 報告」即可取得含表1 的 .docx 檔（報告前的建議與建議因素名稱不放入檔案）。
       <textarea id="ai-reply" rows="4" placeholder="貼上 AI 的完整回覆"></textarea>
       <div class="row"><button type="button" class="primary" id="btn-docx">下載 Word 報告（.docx）</button><span class="small" id="ai-reply-msg"></span></div>
     </div>
+    <h3>因素命名</h3>
+    <p class="hint">請為每個因素命名，名稱會用於後續的群中心值表與市場區隔報告。可以先複製上方的指令請 AI 命名，再把 AI 建議的名稱填回這裡；欄位下方列出該因素負荷量最高的主導變數供參考。</p>
+    <div class="fnames" id="fnames"></div>
     <h3>因素分析結果表</h3>
-    <p class="hint">表格由本工具依分析結果產生，格式與數值不經 AI。因素欄採用步驟 5 填入的因素名稱；按「複製表1」後可直接貼到 Word，保留合併儲存格與框線。</p>
+    <p class="hint">表格由本工具依分析結果產生，格式與數值不經 AI。因素欄採用上方因素命名填入的名稱；按「複製表1」後可直接貼到 Word，保留合併儲存格與框線。</p>
     <div id="fa-msg"></div>
     <div class="table-scroll" id="fa-table"></div>
     <button type="button" id="btn-copy-fa">複製表1</button>
@@ -709,7 +709,7 @@ function restoreCfa(c){
 function updSave(){ const e=!!(S.res&&S.res.sol), c=!!(S.cfa&&S.cfa.res);
   $("btn-save").disabled=!(e||c); $("btn-dl-efa").disabled=!e; $("btn-dl-cfa").disabled=!c;
   $("save-msg").innerHTML=(e||c?'<div class="notice ok">目前可輸出：'+[e?"EFA 因素分數 "+S.nf+" 欄（"+Array.from({length:S.nf},(_,j)=>flabel(j)).join("、")+"）":"",c?"CFA 指標 "+S.cfa.res.cons.length+" 欄（"+S.cfa.res.cons.map((_,a)=>cfaName(a)).join("、")+"）":""].filter(Boolean).join("；")+'。</div>':'<div class="notice warn">尚未完成 EFA 或 CFA；請先在前兩個分頁進行分析。</div>')
-    +(e&&Array.from({length:S.nf},(_,j)=>j).some(j=>!(S.fnames[j]||"").trim())?'<div class="notice warn">EFA 尚有因素未命名；因素分數欄會以「因素1」等預設名稱輸出，建議先在 EFA 分頁的步驟 5 命名。</div>':'')
+    +(e&&Array.from({length:S.nf},(_,j)=>j).some(j=>!(S.fnames[j]||"").trim())?'<div class="notice warn">EFA 尚有因素未命名；因素分數欄會以「因素1」等預設名稱輸出，建議先在 EFA 分頁的步驟 6 命名。</div>':'')
     +(e&&!c?'<div class="notice warn">尚未完成 CFA；資料檔只會包含 EFA 結果。</div>':'')+(c&&!e?'<div class="notice warn">尚未完成 EFA；新版市場區隔分析需要 EFA 的因素分數，請先完成 EFA。</div>':''); }
 /* ---------- 分析設定（接續上次進度） ---------- */
 function readCfg(wb){
@@ -1286,7 +1286,7 @@ function renderSegResult(){
   const m=[];
   c.C.forEach((cc,g)=>{ if (cc.every(v=>v<=.1)) m.push("集群"+(g+1)+"在所有構面上都為負值或接近 0，沒有明顯的正向峰值；集群分析報告會以其最大負值從反面命名。"); });
   const un=[]; for (let j=0;j<k;j++) if (!(S.fnames[j]||"").trim()) un.push("因素"+(j+1));
-  if (un.length) m.push("尚未填寫因素名稱："+un.join("、")+"。請在步驟 5 填入因素名稱，市場區隔報告才能以構面名稱為各群命名。");
+  if (un.length) m.push("尚未填寫因素名稱："+un.join("、")+"。請在步驟 6 填入因素名稱，市場區隔報告才能以構面名稱為各群命名。");
   $("seg-msg").innerHTML=m.map(x=>'<div class="notice warn">'+esc(x)+'</div>').join("");
   renderCaPrompt(); renderSegNames();
 }
