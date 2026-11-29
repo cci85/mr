@@ -490,7 +490,11 @@
     }
     if (recs.some(f => f.name === recName(st))) return { r: st, how: "same" };
     const cur = localStorage.getItem(LS_R);
-    if (cur && recs.some(f => f.name === recName(cur))) return { r: cur, how: "attach" };
+    // 只有還沒有資料檔的研究（例如在問卷產生器建立者）才歸入；已有資料檔的研究不覆蓋，改建立新的研究紀錄
+    if (cur && recs.some(f => f.name === recName(cur))) {
+      const rec = await readRecord(cur);
+      if (rec && !(rec.data.files || []).length) return { r: cur, how: "attach" };
+    }
     return { r: st, how: "new" };
   }
 
@@ -713,13 +717,26 @@
     if (!opts || opts.restore !== false) await recRestore(gen);
     else if (r) recWrite(true);
   }
+  /* 新資料檔建立新的研究紀錄：跳出視窗讓使用者命名，預設為資料檔名；不可與既有研究紀錄同名 */
+  async function askNewName(def) {
+    const names = (await listRecords()).map(f => f.name.slice(5, -3));
+    let msg = "這個資料檔會建立一份新的研究紀錄（不會覆蓋既有的研究紀錄）。\n請輸入研究名稱（會用於檔名「研究紀錄_名稱.md」），預設為資料檔名：", v = def;
+    for (;;) {
+      const a = prompt(msg, v);
+      v = (a == null ? def : a).trim().replace(/[\\/:*?"<>|]/g, "_") || def;
+      if (!names.includes(v)) return v;
+      msg = "已有名為「" + v + "」的研究紀錄，請改用其他名稱：";
+    }
+  }
   async function stSetFile(name) {
     if (!CONF || !name) return;
     if ((stTimer || mutTimer) && research) await recWrite();
     dataFile = name; stem = stemOf(name);
     const gen = ++stGen;
     if (!ready || (dir && !dirOK)) return;
-    const { r, how } = await resolveResearch(stem);
+    let { r, how } = await resolveResearch(stem);
+    if (gen !== stGen) return;
+    if (how === "new") r = await askNewName(stem);
     if (gen !== stGen) return;
     attachedNote = how === "attach" ? stem : "";
     research = r; lastBody = ""; stFields = {};
