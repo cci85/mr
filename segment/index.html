@@ -1606,8 +1606,12 @@ async function copyCaTable(){
 
 /* ---------- 輪廓分析 ---------- */
 const SKIP_RE=/時間戳記|timestamp|學號|姓名|電話|手機|e-?mail|信箱|地址|^id$/i;
+/* 複選題的「以上皆非」「以上皆無」「其他」類選項不列入分析 */
+const NONE_OPT_RE=/^[\s□☐•\-－\d.．、]*(以上皆非|以上皆無|其他(?=$|[\s（(:：_\-－、,，．.]))/;
+function isNoneOpt(t){ return !!t&&NONE_OPT_RE.test(String(t)); }
+function noneNote(){ return S.profNone&&S.profNone.length?'<p class="hint small">複選題的「以上皆非」「其他」類選項不列入分析：'+S.profNone.map(esc).join("、")+'。</p>':""; }
 function detectProfile(){
-  S.profCols=[];
+  S.profCols=[]; S.profNone=[];
   S.headers.forEach((h,ci)=>{
     if (!h||SKIP_RE.test(h)||/^因素\s*\d+/.test(h)||h==="集群"||h==="區隔名稱") return;
     const vals=[]; for (const r of S.rows){ const v=r[ci]; if (v===""||v===null||v===undefined) continue; vals.push(v); }
@@ -1621,6 +1625,7 @@ function detectProfile(){
       const set=new Set(vals.map(v=>String(v).trim())); if (set.size<2||set.size>12) return;
       type="cat";
     }
+    if (type==="bin"&&h.includes("_")&&isNoneOpt(h.slice(h.indexOf("_")+1))){ S.profNone.push(h); return; }
     const m=h.match(/^([A-Za-z]+)/);
     S.profCols.push({ci,name:h,type,prefix:m?m[1]:"",stem:S.stems[h]||""});
   });
@@ -1651,7 +1656,7 @@ function renderPicker(box,cands,emptyMsg){
     cols.forEach(c=>{ html+='<label title="'+esc(c.stem)+'"><input type="checkbox" data-pci="'+c.ci+'"'+(S.profSel.has(c.ci)?" checked":"")+'><span>'+esc(c.type==="num"?numLabel(c):c.name)+'</span></label>'; });
     html+='</div></div>';
   }
-  box.innerHTML=html;
+  box.innerHTML=html+(box.id==="prof-vars"?noneNote():"");
   const keyOf=profKey;
   box.querySelectorAll("button[data-pall],button[data-pnone]").forEach(b=>b.addEventListener("click",()=>{
     const key=b.dataset.pall||b.dataset.pnone, on=!!b.dataset.pall;

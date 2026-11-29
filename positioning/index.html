@@ -336,12 +336,16 @@ function load(wb){
 }
 
 /* ---------- 自動判斷 ---------- */
+/* 複選題的「以上皆非」「以上皆無」「其他」類選項不列入分析 */
+const NONE_OPT_RE=/^[\s□☐•\-－\d.．、]*(以上皆非|以上皆無|其他(?=$|[\s（(:：_\-－、,，．.]))/;
+function isNoneOpt(t){ return !!t&&NONE_OPT_RE.test(String(t)); }
 function detect(){
-  const H=S.headers, G={};
+  const H=S.headers, G={}; S.noneAttrs=[];
   H.forEach((h,ci)=>{
     const m=/^(.+?)_(.+)$/.exec(h); if (!m) return;
     const vals=S.rows.map(r=>numOf(r[ci])).filter(x=>x!==null);
     if (!vals.length||!vals.every(x=>x===0||x===1)) return;
+    if (isNoneOpt(m[2])){ if (!S.noneAttrs.includes(m[2])) S.noneAttrs.push(m[2]); return; }
     (G[m[1]]=G[m[1]]||[]).push({attr:m[2], ci});
   });
   S.groups=G;
@@ -380,7 +384,7 @@ function guessName(c){
 function renderSettings(){
   $("sec-set").hidden=false;
   const G=S.groups, codes=S.codes;
-  $("src-sum").innerHTML='<p class="notice ok">已讀取「'+esc(S.file)+'」：有效樣本 '+S.rows.length+' 筆，偵測到 '+codes.length+' 個 0／1 題組。</p>';
+  $("src-sum").innerHTML='<p class="notice ok">已讀取「'+esc(S.file)+'」：有效樣本 '+S.rows.length+' 筆，偵測到 '+codes.length+' 個 0／1 題組。'+(S.noneAttrs&&S.noneAttrs.length?'「'+S.noneAttrs.map(esc).join('」「')+'」選項不列入分析。':'')+'</p>';
   $("brand-list").innerHTML=codes.filter(c=>c!==S.pref).map(c=>'<div class="fname"><label><input type="checkbox" data-bc="'+esc(c)+'"'+(S.brandCodes.includes(c)?" checked":"")+'> 題組 '+esc(c)+'<span>'+esc(stemOf(c)||(G[c].length+" 個選項"))+'</span></label><input type="text" data-bn="'+esc(c)+'" value="'+esc(S.names[c])+'" aria-label="題組 '+esc(c)+' 的品牌名稱"></div>').join("");
   $("sel-pref").innerHTML='<option value="">（未選擇）</option>'+codes.map(c=>'<option value="'+esc(c)+'"'+(c===S.pref?" selected":"")+'>'+esc(c)+(stemOf(c)?"："+esc(stemOf(c)).slice(0,40):"")+'</option>').join("");
   const opt=(cur)=>'<option value="">（不使用）</option>'+S.single.map(o=>'<option value="'+esc(o.h)+'"'+(o.h===cur?" selected":"")+'>'+esc(o.h)+'（'+o.u.size+' 類）</option>').join("");

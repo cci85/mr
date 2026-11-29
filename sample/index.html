@@ -302,8 +302,9 @@ function buildVars(){
     if (type==="複選題選項"||type==="0／1 欄") lastOther=Math.max(lastOther,ci);
     if (type==="複選題選項"||type==="0／1 欄"){
       const key=(m&&m.q&&type==="複選題選項")?"mc:"+m.q:"mc:"+(prefixOf(h)||"__bin");
-      if (!mcMap.has(key)){ const pf=prefixOf(h); const g={key,kind:"mc",cols:[],title:String((pf&&S.groups[pf])||(m&&m.q)||(pf?"代碼 "+pf:"其他 0／1 欄")).replace(/[（(]\s*可?複選\s*[)）]/g,"").trim(),q:m?m.q:"",order:ci}; mcMap.set(key,g); V.push(g); }
-      mcMap.get(key).cols.push({ci,label:(m&&(m.short||m.opt))||optLabel(h)});
+      if (!mcMap.has(key)){ const pf=prefixOf(h); const g={key,kind:"mc",cols:[],excl:[],title:String((pf&&S.groups[pf])||(m&&m.q)||(pf?"代碼 "+pf:"其他 0／1 欄")).replace(/[（(]\s*可?複選\s*[)）]/g,"").trim(),q:m?m.q:"",order:ci}; mcMap.set(key,g); V.push(g); }
+      const lab=(m&&(m.short||m.opt))||optLabel(h);
+      if (isNoneOpt(lab)||isNoneOpt(m&&m.opt)) { if (!mcMap.get(key).excl.includes(lab)) mcMap.get(key).excl.push(lab); } else mcMap.get(key).cols.push({ci,label:lab});
       return;
     }
     if (type==="是非題") V.push({key:"yn:"+h,kind:"yn",ci,title,q:m?m.q:"",order:ci,hide});
@@ -320,8 +321,12 @@ function buildVars(){
   /* 正式問卷的最後一部分為人口統計變數：位於最後一個量表題或複選題之後的單選題、是非題歸入人口統計變數；其餘歸入消費行為 */
   V.forEach(v=>{ if (v.kind==="cat"||v.kind==="yn") v.auto=v.ci>lastOther?"demo":"behav"; });
   if (!V.some(v=>v.auto==="demo")) V.forEach(v=>{ if (v.auto) v.auto=DEMO_RE.test(v.title+" "+(v.q||""))?"demo":"behav"; });
-  S.vars=V.sort((a,b)=>a.order-b.order);
+  S.vars=V.filter(v=>v.kind!=="mc"||v.cols.length).sort((a,b)=>a.order-b.order);
 }
+/* 複選題的「以上皆非」「以上皆無」「其他」類選項不列入分析 */
+const NONE_OPT_RE=/^[\s□☐•\-－\d.．、]*(以上皆非|以上皆無|其他(?=$|[\s（(:：_\-－、,，．.]))/;
+function isNoneOpt(t){ return !!t&&NONE_OPT_RE.test(String(t)); }
+function exclNote(v){ return v&&v.excl&&v.excl.length?"「"+v.excl.join("」「")+"」選項不列入分析。":""; }
 const DEMO_RE=/性別|年齡|年紀|年級|學院|科系|系所|職業|職務|工作|行業|所得|收入|薪資|月薪|零用錢|可支配|學歷|教育|居住|住在|地區|縣市|婚姻|家庭|子女|小孩|身分|宗教|出生/;
 function dimOf(v){ if (v.kind==="mc") return "mc"; return S.dim[v.key]||v.auto||"behav"; }
 const DIMS=[["demo","人口統計變數"],["behav","消費行為"]];
@@ -445,7 +450,7 @@ function mcHTML(x,word){
   const th=t=>word?'<th style="'+W_STYLE("text-align:center;font-weight:normal;")+'">'+t+'</th>':'<th>'+t+'</th>';
   return '<table'+(word?' style="border-collapse:collapse;border:1px solid #000;"':' class="fa1"')+'><thead><tr>'+th("選項")+th(x.v.yn?"回答「是」人數":"勾選人數")+th(x.v.yn?"比例":"勾選率")+'</tr></thead><tbody>'+x.r.rows.map(o=>'<tr>'+td(esc(o.label),"left")+td(String(o.f))+td(pct1(o.p))+'</tr>').join("")+'</tbody></table>';
 }
-function mcNote(x){ return "註：有效樣本 n = "+S.rows.length+"；數值為"+(x&&x.v.yn?"回答「是」的人數":"勾選人數")+"除以有效樣本數的百分比，依由高到低排列，各選項合計可能超過 100%。"; }
+function mcNote(x){ return "註：有效樣本 n = "+S.rows.length+"；數值為"+(x&&x.v.yn?"回答「是」的人數":"勾選人數")+"除以有效樣本數的百分比，依由高到低排列，各選項合計可能超過 100%。"+exclNote(x&&x.v); }
 const W_STYLE=(extra)=>"font-family:'Times New Roman','新細明體',serif;font-size:12pt;color:#000;padding:2pt 6pt;vertical-align:middle;border:1px solid #000;"+(extra||"");
 function t1HTML(word){
   const M=tableModel();
@@ -547,7 +552,7 @@ function promptText(){
   }
   MC.forEach(x=>{
     L.push("");
-    L.push(mcCap(x)+(x.v.q&&x.v.q!==x.v.title?"（原題目：「"+x.v.q+"」）":"")+"（人數，百分比；依百分比由高到低）：");
+    L.push(mcCap(x)+(x.v.q&&x.v.q!==x.v.title?"（原題目：「"+x.v.q+"」）":"")+"（人數，百分比；依百分比由高到低）"+(x.v.excl&&x.v.excl.length?"；「"+x.v.excl.join("」「")+"」選項不列入分析，不需描述":"")+"：");
     L.push(x.r.rows.map(o=>o.label+" "+o.f+" 人（"+pct1(o.p)+"）").join("、"));
   });
   return L.join("\n");

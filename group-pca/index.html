@@ -1409,10 +1409,13 @@
         letter: letter, letterSet: !!cleanLetter(c.letter),
         name: (c.name || '').trim(),
         dispName: (c.name || '').trim() || ('題組 ' + letter),
-        selected: s.cols.filter(col => !off.has(col.key))
+        selected: s.cols.filter(col => !off.has(col.key) && !isNoneOpt(col.label))
       };
     });
   }
+  /* 複選題的「以上皆非」「以上皆無」「其他」類選項不列入分析 */
+  const NONE_OPT_RE = /^[\s□☐•\-－\d.．、]*(以上皆非|以上皆無|其他(?=$|[\s（(:：_\-－、,，．.]))/;
+  function isNoneOpt(t){ return !!t && NONE_OPT_RE.test(String(t)); }
   function colLetterMap(){
     const m = {};
     groupsResolved().forEach(g => g.cols.forEach(c => { m[c.key] = g; }));
@@ -1446,7 +1449,8 @@
       g.cols.forEach(c => {
         const n = c.vec.reduce((a, b) => a + b, 0), r = rateOf(c);
         let reason = '';
-        if (!sel.has(c.key)) reason = '步驟 3 取消勾選';
+        if (isNoneOpt(c.label)) reason = '以上皆非或其他類選項';
+        else if (!sel.has(c.key)) reason = '步驟 3 取消勾選';
         else if (r < state.minRate - 1e-9) reason = '全體勾選率低於 ' + minRateText();
         else if (r <= 0 || r >= 1) reason = '勾選率為 0% 或 100%';
         else if (!enough) reason = '此題組可分析的選項不足 3 個';
@@ -1520,7 +1524,8 @@
         const n = c.vec.reduce((a, b) => a + b, 0);
         const sh = state.short[c.label];
         const isLow = N && n / N < state.minRate - 1e-9;
-        return '<label class="pick' + (n === 0 ? ' zero' : '') + (isLow ? ' low' : '') + '" title="' + (isLow ? '全體勾選率低於 ' + minRateText() + '，不納入分析' : '') + '"><input type="checkbox" id="gopt-' + gi + '-' + ci + '" data-gi="' + gi + '" data-ci="' + ci + '"' + (sel.has(c.key) ? ' checked' : '') + '>' +
+        const isNone = isNoneOpt(c.label);
+        return '<label class="pick' + (n === 0 ? ' zero' : '') + (isLow || isNone ? ' low' : '') + '" title="' + (isNone ? '以上皆非或其他類選項，不列入分析' : isLow ? '全體勾選率低於 ' + minRateText() + '，不納入分析' : '') + '"><input type="checkbox" id="gopt-' + gi + '-' + ci + '" data-gi="' + gi + '" data-ci="' + ci + '"' + (sel.has(c.key) ? ' checked' : '') + (isNone ? ' disabled' : '') + '>' +
           '<span class="pick-label">' + escapeHtml(sh || c.label) + (sh ? '<span class="pick-full">' + escapeHtml(c.label) + '</span>' : '') + '</span>' +
           '<span class="pick-rate">' + (N ? pct1(n / N) : '—') + '</span></label>';
       }).join('');
@@ -1537,6 +1542,7 @@
         '<div class="g-tools"><button type="button" class="btn btn-text small-text" data-role="g-all" data-gi="' + gi + '">全選</button>' +
         '<button type="button" class="btn btn-text small-text" data-role="g-none" data-gi="' + gi + '">全不選</button></div>' +
         '<div class="pick-grid">' + items + '</div>' +
+        (g.cols.some(c => isNoneOpt(c.label)) ? '<p class="hint small">「' + g.cols.filter(c => isNoneOpt(c.label)).map(c => escapeHtml(c.label)).join('」「') + '」選項不列入分析。</p>' : '') +
         (g.selected.length < 3 ? '<p class="hint small warn-text">勾選未達 3 個選項，此題組不進行分析。</p>' : '') +
         '</div>';
     }).join('');
