@@ -1470,9 +1470,9 @@ function renderSegResult(){
   let t='<table><thead><tr><th class="l">構面</th>'; for (let g=0;g<c.k;g++) t+='<th>集群'+(g+1)+'</th>'; t+='</tr></thead><tbody>';
   for (const j of use){
     const row=c.C.map(cc=>cc[j]), mx=Math.max(...row);
-    const fi=FI.F[j], neg=fi.items.filter(it=>it.row[j]<0), il=a=>a.map(it=>esc(it.c.name)+'（'+f2(it.row[j])+'）').join('、');
+    const fi=FI.F[j], neg=fi.items.filter(it=>it.row[j]<0).sort((a,b)=>a.row[j]-b.row[j]).slice(0,1), top=fi.pos.slice().sort((a,b)=>b.row[j]-a.row[j]).slice(0,neg.length?2:3), il=a=>a.map(it=>esc(it.c.name)+'（'+f2(it.row[j])+'）').join('、');
     t+='<tr><td class="l">'+esc(flabel(j))+((S.fnames[j]||"").trim()?'<br><span class="small faint">因素'+(j+1)+'</span>':'')
-      +'<br><span class="small faint">主導：'+(fi.pos.length?il(fi.pos):'無')+'</span>'+(neg.length?'<br><span class="small faint">負向：'+il(neg)+'</span>':'')+'</td>';
+      +'<br><span class="small faint">主導：'+(top.length?il(top):'無')+'</span>'+(neg.length?'<br><span class="small faint">負向：'+il(neg)+'</span>':'')+'</td>';
     row.forEach(v=>{ t+='<td class="'+(v>=0?"pos":"neg")+(v===mx?" max":"")+'">'+f2(v)+'</td>'; });
     t+='</tr>';
   }
