@@ -275,7 +275,7 @@
   let files = [];
 
   async function renderBar() {
-    window.dispatchEvent(new CustomEvent("mr-research", { detail: { research: typeof research === "string" ? research : "" } }));
+    window.dispatchEvent(new CustomEvent("mr-research", { detail: { research: typeof research === "string" ? research : "", file: resFile } }));
     let html = HOME ? "<b class=\"mrs-title\">資料夾</b>" : "<b>資料夾</b> ";
     if (loading) {
       bar.innerHTML = html + "<span class=\"soft\">讀取中…</span>";
@@ -452,7 +452,7 @@
   };
   const recName = r => "研究紀錄_" + r + ".md";
   const LS_R = "mr.research";
-  let research = "", dataFile = "", stem = "", stFields = {}, stTimer = null, mutTimer = null, restoring = false, stGen = 0, lastBody = "", attachedNote = "";
+  let research = "", resFile = "", dataFile = "", stem = "", stFields = {}, stTimer = null, mutTimer = null, restoring = false, stGen = 0, lastBody = "", attachedNote = "";
 
   /* 讀寫研究紀錄 */
   const DATA_RE = /\n?<!-- mr-data\n([\s\S]*?)\n-->\s*$/;
@@ -710,7 +710,7 @@
 
   async function setResearch(r, opts) {
     if (stTimer || mutTimer) await recWrite();
-    research = r; lastBody = ""; stFields = {};
+    research = r; resFile = dataFile; lastBody = ""; stFields = {};
     if (r) { try { localStorage.setItem(LS_R, r); } catch (e) {} }
     renderBar();
     const gen = ++stGen;
@@ -731,7 +731,7 @@
   async function stSetFile(name) {
     if (!CONF || !name) return;
     if ((stTimer || mutTimer) && research) await recWrite();
-    dataFile = name; stem = stemOf(name);
+    dataFile = name; stem = stemOf(name); resFile = "";   // 研究決定之前，目前的研究不代表這個資料檔
     const gen = ++stGen;
     if (!ready || (dir && !dirOK)) return;
     let { r, how } = await resolveResearch(stem);
@@ -739,7 +739,7 @@
     if (how === "new") r = await askNewName(stem);
     if (gen !== stGen) return;
     attachedNote = how === "attach" ? stem : "";
-    research = r; lastBody = ""; stFields = {};
+    research = r; resFile = name; lastBody = ""; stFields = {};
     try { localStorage.setItem(LS_R, r); } catch (e) {}
     renderBar();
     await recRestore(gen);

@@ -706,7 +706,7 @@
     <div class="row-actions">
       <button class="btn btn-text danger" id="btn-clear-config" type="button">重設全部設定</button>
     </div>
-    <p class="hint small">欄位類型、選項清單、欄名與簡稱會自動保存在此瀏覽器，同一份問卷下次上傳時直接套用，也可匯出存檔。</p>
+    <p class="hint small">欄位類型、選項清單、欄名與簡稱會依研究紀錄分開保存在此瀏覽器（未設定資料夾時依資料檔名），回到同一份研究或再次上傳同一個檔案時直接套用；新的研究從自動判斷開始，不沿用其他問卷的設定。也可匯出存檔。</p>
     <details class="cfg-backup">
       <summary>設定備份（進階）</summary>
       <p class="hint small">同一台電腦、同一個瀏覽器不必使用。換電腦或換瀏覽器、清除過瀏覽資料，或要把設定給別人沿用時，才需要匯出或匯入設定。</p>
@@ -1045,22 +1045,58 @@
   function normKey(t){ return String(t).replace(/[\s,，、。．.「」『』"'“”‘’()（）\[\]【】:：;；!！?？\-－_|｜]/g, ''); }
 
   /* ---------- state ---------- */
-  const LS_KEY = 'survey_organizer_v1';
-  function loadSaved(){
-    try{ const raw = localStorage.getItem(LS_KEY); if (raw){ const p = JSON.parse(raw); if (p && typeof p === 'object') return p; } }catch(e){ /* ignore */ }
-    return {};
+  /* 設定依研究紀錄分開保存（未設定資料夾時依資料檔名），新的研究從自動判斷開始，不沿用其他問卷同名題目的設定。
+     舊版 survey_organizer_v1 為所有檔案共用的設定，保留不動，但不再自動套用。 */
+  const LS_KEY = 'survey_organizer_v2';
+  const MAX_SCOPES = 40;
+  function loadStore(){
+    try{ const raw = localStorage.getItem(LS_KEY); if (raw){ const p = JSON.parse(raw); if (p && p.scopes && typeof p.scopes === 'object') return p; } }catch(e){ /* ignore */ }
+    return { scopes: {} };
   }
-  const saved = loadSaved();
+  const isObj = o => !!o && typeof o === 'object';
   const state = {
     csv: null, csvRawBuffer: null, csvFileName: null, xlsxWorkbook: null, currentSheet: null,
     cols: [],                                                     /* 每一欄的內容摘要 */
-    cfg: (saved.cfg && typeof saved.cfg === 'object') ? saved.cfg : {},       /* 原題目 → { type, name, options, exclude } */
-    short: (saved.short && typeof saved.short === 'object') ? saved.short : {}, /* 原始選項 → 簡稱 */
-    lgname: (saved.lgname && typeof saved.lgname === 'object') ? saved.lgname : {} /* 是非題題組字母 → 題組名稱 */
+    scope: '',                                                    /* 目前設定所屬：rec:研究名稱 或 file:資料檔名 */
+    cfg: {},       /* 原題目 → { type, name, options, exclude } */
+    short: {},     /* 原始選項 → 簡稱 */
+    lgname: {}     /* 是非題題組字母 → 題組名稱 */
   };
   function saveConfig(){
-    try{ localStorage.setItem(LS_KEY, JSON.stringify({ cfg: state.cfg, short: state.short, lgname: state.lgname })); }catch(e){ /* ignore */ }
+    if (!state.scope) return;
+    try{
+      const st = loadStore();
+      st.scopes[state.scope] = { cfg: state.cfg, short: state.short, lgname: state.lgname, t: Date.now() };
+      const keys = Object.keys(st.scopes).sort((a, b) => (st.scopes[b].t || 0) - (st.scopes[a].t || 0));
+      keys.slice(MAX_SCOPES).forEach(k => { delete st.scopes[k]; });
+      localStorage.setItem(LS_KEY, JSON.stringify(st));
+    }catch(e){ /* ignore */ }
   }
+  /* 切換到另一份研究（或資料檔）的設定；carry 為 true 且該研究尚無設定時，沿用目前的設定（例如把目前的資料檔歸入另一份研究） */
+  function useScope(key, carry){
+    if (!key || key === state.scope) return false;
+    const sc = loadStore().scopes[key];
+    if (sc){
+      state.cfg = isObj(sc.cfg) ? sc.cfg : {}; state.short = isObj(sc.short) ? sc.short : {}; state.lgname = isObj(sc.lgname) ? sc.lgname : {};
+    } else if (!carry){
+      state.cfg = {}; state.short = {}; state.lgname = {};
+    }
+    state.scope = key;
+    return true;
+  }
+  /* 研究紀錄（store.js 在決定資料檔所屬的研究後送出；file 為該研究對應的資料檔名） */
+  let recInfo = { research: '', file: '' };
+  function scopeFor(){
+    if (recInfo.research && recInfo.file && recInfo.file === state.csvFileName) return 'rec:' + recInfo.research;
+    return state.csvFileName ? 'file:' + state.csvFileName : '';
+  }
+  window.addEventListener('mr-research', function(e){
+    const d = e.detail || {};
+    recInfo = { research: d.research || '', file: d.file || '' };
+    if (!state.csv) return;
+    const key = scopeFor();
+    if (key.startsWith('rec:') && useScope(key, true)) onDataLoaded();
+  });
 
   const TYPES = [
     ['id', 'id（改為序號）'],
@@ -1762,6 +1798,7 @@
     ['section-types', 'section-names', 'section-output'].forEach(id => { document.getElementById(id).hidden = !has; });
   }
   function onDataLoaded(){
+    useScope(scopeFor(), false);
     analyzeColumns();
     ensureTypes();
     saveConfig();
