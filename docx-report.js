@@ -45,8 +45,8 @@
       if (b.t === "h0") return { t: "h1", x: b.x };
       if (b.t === "h2") h = b.x.replace(/^\d+\s*[.．、]\s*/, "");
       if (b.t !== "grid") return b;
-      // 「本研究未涉及」且市場上也沒有做法（其餘欄都是「—」或空白）的列沒有可比較的內容，整列不列出
-      const rows = b.rows.filter((r, i) => i === 0 || !(r.some(c => /^本研究未涉及/.test(c)) && r.slice(1).every(c => !c || /^本研究未涉及|^[—–\-－]+$/.test(c))));
+      // 「本研究未涉及」的列沒有區隔特徵可以對照，整列不列出
+      const rows = b.rows.filter((r, i) => i === 0 || !r.some(c => /^本研究未涉及/.test(c)));
       T[n] = { cap: "表" + n + "　" + h + (suffix || ""), html: gridHtml(rows) };
       return { t: "table", n: n++ };
     });
