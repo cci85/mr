@@ -196,7 +196,7 @@
         L.push("  form.addScaleItem().setTitle(" + J(t) + ").setBounds(1, " + k + ").setLabels(\"非常不同意\", \"非常同意\").setRequired(true);");
       } else if (ty === "量表題（單行）") {
         const sc = String(b.scale), k = Math.max(2, Math.min(10, (sc.match(/□/g) || []).length));
-        const lo = sc.slice(0, sc.indexOf("□")).trim() || "非常不同意", hi = sc.slice(sc.lastIndexOf("□") + 1).trim() || "非常同意";
+        const lo = sc.slice(0, sc.indexOf("□")).replace(/[\d\s]+$/, "").trim() || "非常不同意", hi = sc.slice(sc.lastIndexOf("□") + 1).replace(/^[\d\s]+/, "").trim() || "非常同意";
         L.push("  form.addScaleItem().setTitle(" + J(t) + ").setBounds(1, " + k + ").setLabels(" + J(lo) + ", " + J(hi) + ").setRequired(true);");
       } else if (ty === "填空題") {
         L.push("  form.addTextItem().setTitle(" + J(t) + ").setRequired(true);");
