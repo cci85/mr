@@ -114,7 +114,7 @@
       }
     }
     blocks.forEach(b => { if (b.t === "text" && b.role === "plain" && /^(本問卷到此結束|問卷到此結束|再次感謝|感謝您的(協助|填答|參與))/.test(b.x)) { b.role = "end"; b.align = "center"; } });
-    // 沒有選項、也沒有量表列的題目：在李克特量表區內視為量表題，其餘為填答題
+    // 沒有選項、也沒有量表列的題目：在李克特量表區內視為量表題，其餘為填空題
     const out = blocks.map(b => {
       if (b.t !== "q") return b;
       if (!b.opts.length && !b.scale && b.lk) return { t: "lk", no: b.no, x: b.x, k: b.lk };
@@ -313,7 +313,7 @@ button.sve-tog{margin-left:auto!important;font:400 13px/1.5 "Noto Sans TC",sans-
 
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const typeOf = b => b.t === "part" ? "部份標題" : b.t === "lk" ? "量表題" : b.t === "text" ? (b.role === "greet" ? "問候語" : b.role === "inst" ? "作答說明" : b.role === "end" ? "結尾" : "文字")
-    : b.scale ? "量表題（單行）" : !b.opts.length ? "填答題" : /複選|最多選|可選/.test(b.x) ? "複選題" : "單選題";
+    : b.scale ? "量表題（單行）" : !b.opts.length ? "填空題" : /複選|最多選|可選/.test(b.x) ? "複選題" : "單選題";
 
   /* 收合區塊：點標題列或「展開／收合」切換；sum() 回傳收合時標題下方的摘要 */
   function fold(sec, open, sum) {
@@ -372,7 +372,7 @@ button.sve-tog{margin-left:auto!important;font:400 13px/1.5 "Noto Sans TC",sans-
     function summary(doc) {
       const qs = doc.blocks.filter(b => b.t === "q" || b.t === "lk");
       const c = t => qs.filter(b => typeOf(b) === t).length;
-      const parts = [["單選題", c("單選題")], ["複選題", c("複選題")], ["量表題", c("量表題") + c("量表題（單行）")], ["填答題", c("填答題")]].filter(x => x[1]).map(x => x[0] + " " + x[1]);
+      const parts = [["單選題", c("單選題")], ["複選題", c("複選題")], ["量表題", c("量表題") + c("量表題（單行）")], ["填空題", c("填空題")]].filter(x => x[1]).map(x => x[0] + " " + x[1]);
       return "共 " + qs.length + " 題" + (parts.length ? "（" + parts.join("、") + "）" : "");
     }
 
