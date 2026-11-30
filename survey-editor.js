@@ -162,6 +162,65 @@
     return L.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
   }
 
+  /* ---------- 輸出：Google Apps Script（直接建立 Google 表單，不需 AI） ----------
+     所有題目設為必填；量表題兩端預設「非常不同意」「非常同意」（量表列有兩端文字時改用量表列的文字）。
+     單選題中含「停止作答」的選項：該題之後分頁，選到即送出表單；複選題無法跳題，改以說明文字註明。 */
+  function toGas(doc, fallbackTitle) {
+    const J = s => JSON.stringify(String(s == null ? "" : s));
+    const title = doc.title || fallbackTitle || "問卷";
+    const L = [], desc = [];
+    let n = 0, items = 0;
+    const STOP = /停止作答|結束作答|不需繼續/;
+    L.push("function createForm() {");
+    L.push("  var form = FormApp.create(" + J(title) + ");");
+    L.push("  form.setTitle(" + J(title) + ");");
+    L.push("  var item;");
+    doc.blocks.forEach((b, i) => {
+      const nx = doc.blocks[i + 1];
+      if (b.t === "text") {
+        if (b.role === "greet" && !items) { desc.push(b.x); return; }
+        if (b.role === "end") { L.push("  form.setConfirmationMessage(" + J(b.x) + ");"); return; }
+        L.push("  form.addSectionHeaderItem().setHelpText(" + J(b.x) + ");"); items++;
+        return;
+      }
+      if (b.t === "part") {
+        L.push("", "  // " + b.x.replace(/\n/g, " "));
+        L.push("  form." + (items ? "addPageBreakItem" : "addSectionHeaderItem") + "().setTitle(" + J(b.x) + ");"); items++;
+        return;
+      }
+      const ty = typeOf(b), t = qLabel(b.no) + b.x;
+      n++; items++;
+      L.push("  // 第 " + n + " 題（" + ty + "）");
+      if (b.t === "lk") {
+        const k = Math.max(2, Math.min(10, +b.k || 5));
+        L.push("  form.addScaleItem().setTitle(" + J(t) + ").setBounds(1, " + k + ").setLabels(\"非常不同意\", \"非常同意\").setRequired(true);");
+      } else if (ty === "量表題（單行）") {
+        const sc = String(b.scale), k = Math.max(2, Math.min(10, (sc.match(/□/g) || []).length));
+        const lo = sc.slice(0, sc.indexOf("□")).trim() || "非常不同意", hi = sc.slice(sc.lastIndexOf("□") + 1).trim() || "非常同意";
+        L.push("  form.addScaleItem().setTitle(" + J(t) + ").setBounds(1, " + k + ").setLabels(" + J(lo) + ", " + J(hi) + ").setRequired(true);");
+      } else if (ty === "填空題") {
+        L.push("  form.addTextItem().setTitle(" + J(t) + ").setRequired(true);");
+      } else if (ty === "複選題") {
+        const ops = filled(b.opts), help = [];
+        if (ops.some(x => STOP.test(x))) help.push("勾選標示停止作答的選項者，請直接送出問卷");
+        if (ops.some(x => /以上皆非/.test(x))) help.push("選以上皆非者，勿勾其他選項");
+        L.push("  item = form.addCheckboxItem().setTitle(" + J(t) + ").setRequired(true);");
+        if (help.length) L.push("  item.setHelpText(" + J(help.join("；")) + ");");
+        L.push("  item.setChoices([" + ops.map(x => "item.createChoice(" + J(x) + ")").join(", ") + "]);");
+      } else {
+        const ops = filled(b.opts), stop = ops.some(x => STOP.test(x));
+        L.push("  item = form.addMultipleChoiceItem().setTitle(" + J(t) + ").setRequired(true);");
+        L.push("  item.setChoices([" + ops.map(x => stop ? "item.createChoice(" + J(x) + ", FormApp.PageNavigationType." + (STOP.test(x) ? "SUBMIT" : "CONTINUE") + ")" : "item.createChoice(" + J(x) + ")").join(", ") + "]);");
+        if (stop && nx && nx.t !== "part") L.push("  form.addPageBreakItem();");
+      }
+    });
+    if (desc.length) L.splice(3, 0, "  form.setDescription(" + J(desc.join("\n\n")) + ");");
+    L.push("", "  Logger.log(\"填答網址：\" + form.getPublishedUrl());");
+    L.push("  Logger.log(\"編輯網址：\" + form.getEditUrl());");
+    L.push("}");
+    return "// " + title + "（共 " + n + " 題，由行銷研究工具箱產生）\n// 貼到 script.google.com 新專案，儲存後按「執行」。\n" + L.join("\n") + "\n";
+  }
+
   /* ---------- 輸出：Word（.docx） ---------- */
   const RFONT = '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="標楷體" w:cs="Times New Roman"/>';
   const xesc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -359,7 +418,7 @@ button.sve-tog{margin-left:auto!important;font:400 13px/1.5 "Noto Sans TC",sans-
     /* 步驟 1（研究設定）：已有問卷內容時收合；建立 Google 表單：預設收合 */
     const setup = fold(o.setup, !st.doc, o.setupSummary && (() => o.setupSummary() + (st.doc ? "（步驟 " + (o.step || 3) + " 已有問卷內容，研究設定先收合；要修改請按「展開」）" : "")));
     if (o.setup && o.setupSummary) o.setup.addEventListener("input", () => { if (setup && !setup.open) setup.set(false); });
-    const gasFold = o.before && o.before.classList.contains("gas-card") ? fold(o.before, false, () => "問卷定稿後，請 AI 撰寫 Google Apps Script，自動建立 Google 表單。") : null;
+    const gasFold = o.before && o.before.classList.contains("gas-card") ? fold(o.before, false, () => "問卷定稿後，複製網站產生的 Apps Script 程式碼，自動建立 Google 表單。") : null;
 
     let toastEl, toastT;
     const toast = m => {
@@ -525,12 +584,12 @@ button.sve-tog{margin-left:auto!important;font:400 13px/1.5 "Noto Sans TC",sans-
       }
     }
 
-    /* 預覽並確認問卷（步驟 3 與建立 Google 表單之間）：確認後才能「複製指令與問卷內容」；確認後若再編輯問卷，須重新確認 */
+    /* 預覽並確認問卷（步驟 3 與建立 Google 表單之間）：確認後才能「複製 Apps Script 程式碼」；確認後若再編輯問卷，須重新確認 */
     const okStep = (o.step || 3) + 1;
     const okCard = document.createElement("section");
     okCard.className = "sve-card sve-ok";
     okCard.innerHTML = '<h2><span class="sve-step">' + okStep + '</span>預覽並確認問卷</h2>'
-      + '<p class="sve-lead">請檢查下方問卷內容是否正確；需要修改請回到步驟 ' + (o.step || 3) + '。確認無誤後按「確認問卷內容」，即可到下一步一鍵複製指令，請 AI 產生 Google 表單程式碼。</p>'
+      + '<p class="sve-lead">請檢查下方問卷內容是否正確；需要修改請回到步驟 ' + (o.step || 3) + '。確認無誤後按「確認問卷內容」，即可到下一步複製 Apps Script 程式碼，建立 Google 表單。</p>'
       + '<div class="sve-preview"></div>'
       + '<div class="sve-row" style="margin-top:12px"><button type="button" class="pri sve-okbtn">確認問卷內容</button><span class="sve-msg sve-okmsg"></span></div>';
     o.before.parentNode.insertBefore(okCard, o.before);
@@ -538,12 +597,14 @@ button.sve-tog{margin-left:auto!important;font:400 13px/1.5 "Noto Sans TC",sans-
     const hasQ = () => !!(st.doc && st.doc.blocks.some(b => b.t === "q" || b.t === "lk"));
     const sig = () => JSON.stringify(st.doc);
     const isOk = () => hasQ() && st.okSig === sig();
-    let gb = null, gbNote = null;
+    let gb = null, gbNote = null, gasCode = null;
+    const gasText = () => toGas(st.doc, typeof o.fileName === "function" ? o.fileName() : "");
     function refreshOk() {
       if (!hasQ()) { okPrev.innerHTML = '<p class="sve-msg">請先在步驟 ' + (o.step || 3) + ' 貼上並解析 AI 回覆。</p>'; okBtn.disabled = true; okMsg.textContent = ""; }
       else { okPrev.innerHTML = viewHtml(st.doc); okBtn.disabled = false; okMsg.textContent = isOk() ? "已確認問卷內容" : (st.okSig ? "問卷在確認後有修改，請重新確認" : ""); }
       okBtn.textContent = isOk() ? "已確認" : "確認問卷內容";
       if (gb) { gb.disabled = !isOk(); gbNote.textContent = isOk() ? "" : "請先在步驟 " + okStep + " 確認問卷內容。"; }
+      if (gasCode) gasCode.textContent = isOk() ? gasText() : "請先在步驟 " + okStep + " 確認問卷內容，這裡會顯示程式碼。";
     }
     okBtn.addEventListener("click", () => {
       if (!hasQ()) return;
@@ -553,24 +614,24 @@ button.sve-tog{margin-left:auto!important;font:400 13px/1.5 "Noto Sans TC",sans-
       o.before.scrollIntoView({ behavior: "smooth", block: "start" });
     });
 
-    /* 建立 Google 表單：「複製指令與問卷內容」把建立表單指令與確認後的問卷一起複製，不需上傳 Word */
+    /* 建立 Google 表單：「複製 Apps Script 程式碼」依確認後的問卷直接產生程式碼，不需 AI */
     const gasStep = o.before.querySelector(".gas-step");
     if (gasStep && o.before.classList.contains("gas-card")) gasStep.textContent = okStep + 1;
     const gasActs = o.before.classList.contains("gas-card") && o.before.querySelector(".gas-actions");
-    const gasPre = o.before.querySelector("#gasPrompt");
-    if (gasActs && gasPre) {
+    gasCode = o.before.querySelector("#gasCode");
+    if (gasActs) {
       gb = document.createElement("button");
-      gb.type = "button"; gb.textContent = "複製指令與問卷內容";
+      gb.type = "button"; gb.textContent = "複製 Apps Script 程式碼";
       gasActs.insertBefore(gb, gasActs.firstChild);
       gbNote = document.createElement("span"); gbNote.className = "gas-note";
       gb.insertAdjacentElement("afterend", gbNote);
       gb.addEventListener("click", async () => {
         if (!isOk()) return;
-        const t = gasPre.textContent.trim() + "\n\n【問卷內容】\n" + toText(st.doc);
-        try { await navigator.clipboard.writeText(t); toast("已複製指令與問卷內容，貼到 AI 對話即可"); }
+        const t = gasText();
+        try { await navigator.clipboard.writeText(t); toast("已複製 Apps Script 程式碼，貼到 script.google.com 新專案即可"); }
         catch (e) {
           const ta = document.createElement("textarea"); ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select();
-          try { document.execCommand("copy"); toast("已複製指令與問卷內容，貼到 AI 對話即可"); } catch (er) { toast("複製失敗"); }
+          try { document.execCommand("copy"); toast("已複製 Apps Script 程式碼，貼到 script.google.com 新專案即可"); } catch (er) { toast("複製失敗，請展開「檢視程式碼」手動複製"); }
           ta.remove();
         }
       });
@@ -581,5 +642,5 @@ button.sve-tog{margin-left:auto!important;font:400 13px/1.5 "Noto Sans TC",sans-
     refreshOk();
   }
 
-  window.SurveyEditor = { mount, parse, toText, toDocx };
+  window.SurveyEditor = { mount, parse, toText, toDocx, toGas };
 })();
