@@ -389,7 +389,7 @@ button.sve-tog{margin-left:auto!important;font:400 13px/1.5 "Noto Sans TC",sans-
     raw.addEventListener("input", () => { st.raw = raw.value; save(); if (armed === "parse") { armed = null; pbtn.textContent = "解析回覆"; } });
     raw.addEventListener("paste", () => setTimeout(() => { if (!st.doc) doParse(); }, 0));
 
-    const newBlock = t => t === "q" ? { t: "q", no: "", x: "", opts: ["", ""] } : t === "lk" ? { t: "lk", no: "", x: "", k: 5 } : t === "part" ? { t: "part", x: "" } : { t: "text", x: "", role: "plain", align: "left" };
+    const newBlock = t => t === "q" ? { t: "q", no: "", x: "", opts: ["", ""] } : t === "fill" ? { t: "q", no: "", x: "", opts: [] } : t === "lk" ? { t: "lk", no: "", x: "", k: 5 } : t === "part" ? { t: "part", x: "" } : { t: "text", x: "", role: "plain", align: "left" };
     const autoH = ta => { ta.style.height = "auto"; ta.style.height = (ta.scrollHeight + 2) + "px"; };
 
     function render() {
@@ -409,7 +409,7 @@ button.sve-tog{margin-left:auto!important;font:400 13px/1.5 "Noto Sans TC",sans-
       main.innerHTML = h;
       main.querySelectorAll("textarea").forEach(autoH);
     }
-    const addBtns = i => '<button type="button" data-add="q" data-at="' + i + '">＋題目</button><button type="button" data-add="lk" data-at="' + i + '">＋量表題</button><button type="button" data-add="text" data-at="' + i + '">＋文字</button><button type="button" data-add="part" data-at="' + i + '">＋部份標題</button>';
+    const addBtns = i => '<button type="button" data-add="q" data-at="' + i + '">＋題目</button><button type="button" data-add="fill" data-at="' + i + '">＋填空題</button><button type="button" data-add="lk" data-at="' + i + '">＋量表題</button><button type="button" data-add="text" data-at="' + i + '">＋文字</button><button type="button" data-add="part" data-at="' + i + '">＋部份標題</button>';
     function blockHtml(b, i) {
       const del = armed === "b" + i;
       let h = '<div class="sve-b' + (b.t === "part" ? " part" : "") + '" data-i="' + i + '"><div class="sve-bh"><span class="sve-tag">' + typeOf(b) + '</span>';
