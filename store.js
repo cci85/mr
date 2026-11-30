@@ -680,6 +680,8 @@
     try {
       await settle(700, 8000);
       if (pd && pd.fields) { n = await applyFields(pd.fields, gen); if (gen === stGen) stFields = Object.assign({}, pd.fields); }
+      /* 研究標的：沿用市場區隔問卷產生器在同一份研究紀錄填寫的內容，供後續工具帶入 */
+      if (gen === stGen) { const sp = rec && rec.data.pages && rec.data.pages["segment-survey"]; window.MRSurveyTarget = sp && sp.fields && sp.fields["#target"] ? String(sp.fields["#target"]).trim() : ""; window.dispatchEvent(new CustomEvent("mr-target", { detail: { target: window.MRSurveyTarget } })); }
       if (PAGE === "positioning-survey" && gen === stGen) imported = rec ? await posImport(rec, pd) : (posEvt({ research, found: false }), false);
     } finally { if (restoring === gen) restoring = false; }
     if (gen !== stGen) return;

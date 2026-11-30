@@ -377,7 +377,7 @@ footer{margin-top:28px;color:var(--ink-faint);font-size:13px}
       <h3>知覺定位問卷資料</h3>
       <p class="hint">完成上方報告後，即可前往<a href="../positioning-survey/">知覺定位問卷產生器</a>。下一步若要製作品牌定位問卷（全體受訪者填答相同的問卷），這份資料會自動存入研究紀錄 .md；開啟<a href="../positioning-survey/">知覺定位問卷產生器</a>並選同一份研究紀錄，就會自動帶入，不必複製貼上。資料包含研究標的、競爭品牌、因素分析結果、各區隔的輪廓特徵（▲）與各區隔描述。</p>
       <div class="row"><label class="inline">研究標的 <input type="text" id="pos-target-name" style="width:12em" placeholder="例：包裝綠茶"></label><span class="small" id="pos-rec-msg"></span></div>
-      <p class="hint small">研究標的依問卷題目自動判斷，若不正確請直接修改。</p>
+      <p class="hint small">研究標的沿用市場區隔問卷產生器填寫的內容；沒有時依問卷題目自動判斷，若不正確請直接修改。</p>
       <div class="row"><label class="inline">競爭品牌 <input type="text" id="pos-brands" style="width:28em" placeholder="例：原萃、茶裏王、純喫茶"></label><span class="small" id="pos-brands-msg"></span></div>
       <p class="hint small">知覺定位問卷會沿用這份品牌清單，請在這裡確認；以頓號分隔，可直接修改或刪除。</p>
       <details><summary>檢視資料內容</summary><pre class="prompt" id="pos-out"></pre></details>
@@ -2109,7 +2109,10 @@ function guessTarget(){
   let best="", bs=0; cnt.forEach((c,g)=>{ const sc=c*(1+g.length/10); if (c>=Math.max(3,stems.length*.15)&&sc>bs){ bs=sc; best=g; } });
   return best;
 }
-function renderPos(){ if (!curRun()||!$("pos-out")) return; const t=$("pos-target-name"); if (t&&!t.value&&!t.dataset.touched){ const g=guessTarget(); if (g) t.value=g; }
+/* 研究標的：先用研究紀錄中市場區隔問卷產生器的研究標的，其次為此瀏覽器記住的研究標的，都沒有才依題目文字判斷 */
+function surveyTarget(){ if (window.MRSurveyTarget) return window.MRSurveyTarget; try{ return (localStorage.getItem("mr.researchTarget")||"").trim(); }catch(e){ return ""; } }
+window.addEventListener("mr-target",()=>{ try{ renderPos(); }catch(e){} });
+function renderPos(){ if (!curRun()||!$("pos-out")) return; const t=$("pos-target-name"); if (t&&!t.dataset.touched){ const g=surveyTarget()||t.value||guessTarget(); if (g) t.value=g; }
   const b=$("pos-brands"); if (b&&!b.dataset.touched) b.value=autoBrands();
   $("pos-brands-msg").textContent=b.value.trim()?(b.dataset.touched?"已手動修改。":"依題組「"+brandSrc+"」自動帶入，請確認。"):"找不到品牌題組（或超過 "+BRAND_MAX+" 個），請自行填寫。";
   $("pos-out").textContent=posText(); }
