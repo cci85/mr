@@ -353,7 +353,7 @@ button.sve-tog{margin-left:auto!important;font:400 13px/1.5 "Noto Sans TC",sans-
     raw.value = st.raw || "";
     rawBox.open = !st.doc;
     /* 步驟 1（研究設定）：已有問卷內容時收合；建立 Google 表單：預設收合 */
-    const setup = fold(o.setup, !st.doc, o.setupSummary);
+    const setup = fold(o.setup, !st.doc, o.setupSummary && (() => o.setupSummary() + (st.doc ? "（步驟 " + (o.step || 3) + " 已有問卷內容，研究設定先收合；要修改請按「展開」）" : "")));
     if (o.setup && o.setupSummary) o.setup.addEventListener("input", () => { if (setup && !setup.open) setup.set(false); });
     if (o.before && o.before.classList.contains("gas-card")) fold(o.before, false, () => "問卷定稿後，請 AI 撰寫 Google Apps Script，自動建立 Google 表單。");
 

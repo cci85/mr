@@ -605,7 +605,7 @@ autoWords();
 <style>.toolbox-back.bottom{border-bottom:0;border-top:1px solid #ddd7c9;margin-top:24px}@media (prefers-color-scheme:dark){.toolbox-back.bottom{border-top-color:#373d33}}</style>
 <nav class="toolbox-back bottom"><a href="../">← 回行銷研究工具箱</a></nav>
 <script src="../survey-editor.js"></script>
-<script>SurveyEditor.mount({ before: document.querySelector(".gas-card"), key: "positioning-survey", step: 3, setup: document.getElementById("sec-setup"), setupSummary: function(){ var t=document.getElementById("target").value.trim(), b=document.getElementById("brands").value.split(/[\n、，,]+/).map(function(x){return x.trim();}).filter(Boolean).length; return (t?"研究標的："+t:"尚未填研究標的")+(b?"；競爭品牌 "+b+" 個":""); }, fileName: function(){ var t = document.getElementById("target"); return "知覺定位問卷_" + ((t && t.value.trim()) || "未命名"); } });</script>
+<script>SurveyEditor.mount({ before: document.querySelector(".gas-card"), key: "positioning-survey", step: 3, setup: document.getElementById("sec-setup"), setupSummary: function(){ var t=document.getElementById("target").value.trim(), b=parseList(document.getElementById("brands").value, true).items.length; return (t?"研究標的："+t:"尚未填研究標的")+(b?"；競爭品牌 "+b+" 個":""); }, fileName: function(){ var t = document.getElementById("target"); return "知覺定位問卷_" + ((t && t.value.trim()) || "未命名"); } });</script>
 <script src="../store.js"></script>
 <script src="../newver.js" data-note="（研究對象、貼上的 AI 回覆與編輯中的問卷會保留；其他輸入會清空）"></script>
 </body>
