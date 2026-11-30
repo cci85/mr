@@ -275,6 +275,7 @@ const NONE_EXCL = "□ 以上皆非";
 const $ = id => document.getElementById(id);
 const F = ["target","org","outMode","brands","factors","chisq","segs","abbr","expVerb","buyVerb"];
 const el = {}; F.forEach(k => el[k] = $(k));
+window.MRPosParseList = parseList;   /* 供步驟 3 問卷編輯器的步驟 1 摘要計算品牌數 */
 
 /* ---------- 批次解析（同市場區隔問卷產生器） ---------- */
 const LEAD = /^\s*(?:[□■☐☑✓✔•·●○◦▪\-–—*＊]+|[（(]?\d{1,3}[\.．、)）:：]|[（(]\d{1,3}[)）]|[a-zA-Z][\.)）])\s*/;
@@ -605,7 +606,7 @@ autoWords();
 <style>.toolbox-back.bottom{border-bottom:0;border-top:1px solid #ddd7c9;margin-top:24px}@media (prefers-color-scheme:dark){.toolbox-back.bottom{border-top-color:#373d33}}</style>
 <nav class="toolbox-back bottom"><a href="../">← 回行銷研究工具箱</a></nav>
 <script src="../survey-editor.js"></script>
-<script>SurveyEditor.mount({ before: document.querySelector(".gas-card"), key: "positioning-survey", step: 3, setup: document.getElementById("sec-setup"), setupSummary: function(){ var t=document.getElementById("target").value.trim(), b=parseList(document.getElementById("brands").value, true).items.length; return (t?"研究標的："+t:"尚未填研究標的")+(b?"；競爭品牌 "+b+" 個":""); }, fileName: function(){ var t = document.getElementById("target"); return "知覺定位問卷_" + ((t && t.value.trim()) || "未命名"); } });</script>
+<script>SurveyEditor.mount({ before: document.querySelector(".gas-card"), key: "positioning-survey", step: 3, setup: document.getElementById("sec-setup"), setupSummary: function(){ var t=document.getElementById("target").value.trim(), b=window.MRPosParseList?window.MRPosParseList(document.getElementById("brands").value, true).items.length:0; return (t?"研究標的："+t:"尚未填研究標的")+(b?"；競爭品牌 "+b+" 個":""); }, fileName: function(){ var t = document.getElementById("target"); return "知覺定位問卷_" + ((t && t.value.trim()) || "未命名"); } });</script>
 <script src="../store.js"></script>
 <script src="../newver.js" data-note="（研究對象、貼上的 AI 回覆與編輯中的問卷會保留；其他輸入會清空）"></script>
 </body>
