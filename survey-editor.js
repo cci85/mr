@@ -520,6 +520,25 @@ button.sve-tog{margin-left:auto!important;font:400 13px/1.5 "Noto Sans TC",sans-
       }
     }
 
+    /* 步驟 4（建立 Google 表單）：「複製指令與問卷內容」把建立表單指令與第 3 步目前的問卷一起複製，不需上傳 Word */
+    const gasActs = o.before && o.before.classList.contains("gas-card") && o.before.querySelector(".gas-actions");
+    const gasPre = o.before && o.before.querySelector("#gasPrompt");
+    if (gasActs && gasPre) {
+      const gb = document.createElement("button");
+      gb.type = "button"; gb.textContent = "複製指令與問卷內容";
+      gasActs.insertBefore(gb, gasActs.firstChild);
+      gb.addEventListener("click", async () => {
+        if (!st.doc || !st.doc.blocks.some(b => b.t === "q" || b.t === "lk")) { toast("請先在步驟 " + (o.step || 3) + " 貼上並解析 AI 回覆"); return; }
+        const t = gasPre.textContent.trim() + "\n\n【問卷內容】\n" + toText(st.doc);
+        try { await navigator.clipboard.writeText(t); toast("已複製指令與問卷內容，貼到 AI 對話即可"); }
+        catch (e) {
+          const ta = document.createElement("textarea"); ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select();
+          try { document.execCommand("copy"); toast("已複製指令與問卷內容，貼到 AI 對話即可"); } catch (er) { toast("複製失敗"); }
+          ta.remove();
+        }
+      });
+    }
+
     if (st.doc) pmsg.textContent = "已還原上次的編輯內容：" + summary(st.doc) + "。";
     render();
   }
