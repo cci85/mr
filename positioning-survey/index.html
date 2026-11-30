@@ -109,7 +109,7 @@ footer{max-width:1280px;margin:0 auto;padding:8px 16px 32px;color:var(--muted);f
   <div class="group">
     <p class="group-title">研究標的</p>
     <div class="field">
-      <label for="target">研究標的<span class="opt">選填，未填時由 AI 依競爭品牌判斷</span></label>
+      <label for="target">研究標的<span class="opt">選填，未填時沿用研究紀錄的研究名稱；兩者皆無時由 AI 依競爭品牌判斷</span></label>
       <input type="text" id="target" placeholder="例：即飲包裝綠茶">
       <p class="help">應與市場區隔問卷的研究標的相同。</p>
     </div>
@@ -333,7 +333,8 @@ function build(){
   if (!factors) missing.push("因素分析結果");
   if (B.items.length>8) cautions.push("競爭品牌超過 8 個，每個品牌都要重複一組題目，受訪者負擔較重，建議只保留各區隔主要購買或考慮的品牌。");
 
-  const T = target || "〔研究標的〕";
+  const recTopic = (window.MRStore && window.MRStore.research) || "";
+  const T = target || recTopic || "〔研究標的〕";
   const ABBR = el.abbr.value.trim(), EV = el.expVerb.value.trim(), BV = el.buyVerb.value.trim();
   const brands = B.items.length ? B.items : ["〔品牌一〕","〔品牌二〕","〔品牌三〕"];
   const brandsTxt = brands.join("、");
@@ -341,7 +342,7 @@ function build(){
   /* ---- 作答規則 ---- */
   const rules = [];
   rules.push("【問卷內容】中的品牌名稱與順序已由研究者決定，請逐字照錄，不得增加、刪減、改寫或調整順序。其餘題目、選項與說明文字為固定內容，亦請逐字照錄。只有標示「〔　〕」之處，須依下列規則由你填入。");
-  if (!target) rules.push("〔研究標的〕：研究者未提供研究標的。請依競爭品牌（"+brandsTxt+"）判斷這些品牌共同所屬、消費者最常用的產品類別名稱（例：茶裏王、原萃、純喫茶屬於「包裝綠茶」），取代所有〔研究標的〕，並據以決定下列〔簡稱〕與動詞；附註（a）請一併列出你判斷的研究標的及依據。");
+  if (!target && !recTopic) rules.push("〔研究標的〕：研究者未提供研究標的。請依競爭品牌（"+brandsTxt+"）判斷這些品牌共同所屬、消費者最常用的產品類別名稱（例：茶裏王、原萃、純喫茶屬於「包裝綠茶」），取代所有〔研究標的〕，並據以決定下列〔簡稱〕與動詞；附註（a）請一併列出你判斷的研究標的及依據。");
   if (!ABBR) rules.push("〔簡稱〕：研究標的為「"+T+"」。若此名稱已相當簡短，請以原名稱取代所有〔簡稱〕，並刪除問候語中的「（以下簡稱〔簡稱〕）」；若名稱較長，請訂定一個簡短且不失原意的簡稱，取代所有〔簡稱〕。");
   if (!EV || !BV) rules.push("〔經驗動詞〕與〔購買動詞〕：請依研究標的選擇消費者最自然的說法。〔經驗動詞〕用於「是否曾經……」，例如包裝綠茶用「喝過」、手機用「使用過」、餐廳用「去過」；〔購買動詞〕用於購買或消費行為，例如包裝綠茶用「購買」、餐廳用「消費」。全份問卷同一個動詞須一致。");
   rules.push("〔品牌聯想選項〕：這份清單是本問卷的定位基礎，也就是消費者比較品牌時所依據的屬性或利益，請依【市場區隔分析的結果】與下列步驟生成。\n"
@@ -514,7 +515,7 @@ function doImport(silent){
   put("chisq", sec["區隔剖析結果（卡方檢定）"]);
   put("segs", sec["市場區隔描述"]);
   const n = ["研究標的","競爭品牌","因素分析結果","區隔剖析結果（卡方檢定）","市場區隔描述"].filter(k => sec[k] && !/^（請自行填寫|^（輪廓變數中找不到/.test(sec[k])).length;
-  $("n-import").textContent = "已帶入 " + n + " 個欄位" + (el.target.value ? "" : "；研究標的未帶入，可自行填寫，或由 AI 依競爭品牌判斷") + "。";
+  $("n-import").textContent = "已帶入 " + n + " 個欄位" + (el.target.value || (window.MRStore && window.MRStore.research) ? "" : "；研究標的未帶入，可自行填寫，或由 AI 依競爭品牌判斷") + "。";
   build(); autoWords(); toast("已帶入市場區隔分析的資料");
   const g = el.brands.closest(".group"); if (g) g.scrollIntoView({behavior:"smooth", block:"start"});
 }
