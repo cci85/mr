@@ -262,6 +262,10 @@
 .sve-raw{width:100%;min-height:110px;resize:vertical}
 .sve-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
 .sve-card select{width:auto;flex:none}
+.sve-ok .sve-preview{max-height:560px;overflow:auto;margin-top:10px}
+.sve-ok .sve-okmsg{font-weight:700;color:var(--accent-strong,var(--accent,#2f6b4f))}
+.gas-card button:disabled{opacity:.45;cursor:not-allowed}
+.gas-card button.gas-sub{background:transparent;color:var(--accent-strong,var(--accent,#2f6b4f));border:1px solid currentColor;font-weight:600}
 .sve-card button{white-space:nowrap;font:inherit;font-size:13px;border:1px solid var(--accent,#2f6b4f);color:var(--accent,#2f6b4f);background:transparent;border-radius:6px;padding:3px 10px;cursor:pointer}
 .sve-card button.pri{background:var(--accent,#2f6b4f);color:var(--accent-contrast,var(--accent-ink,#fff));font-weight:700;padding:7px 16px;border:none}
 .sve-card button.mini{border:none;padding:1px 6px;color:var(--ink-soft,#5f6b64)}
@@ -355,7 +359,7 @@ button.sve-tog{margin-left:auto!important;font:400 13px/1.5 "Noto Sans TC",sans-
     /* 步驟 1（研究設定）：已有問卷內容時收合；建立 Google 表單：預設收合 */
     const setup = fold(o.setup, !st.doc, o.setupSummary && (() => o.setupSummary() + (st.doc ? "（步驟 " + (o.step || 3) + " 已有問卷內容，研究設定先收合；要修改請按「展開」）" : "")));
     if (o.setup && o.setupSummary) o.setup.addEventListener("input", () => { if (setup && !setup.open) setup.set(false); });
-    if (o.before && o.before.classList.contains("gas-card")) fold(o.before, false, () => "問卷定稿後，請 AI 撰寫 Google Apps Script，自動建立 Google 表單。");
+    const gasFold = o.before && o.before.classList.contains("gas-card") ? fold(o.before, false, () => "問卷定稿後，請 AI 撰寫 Google Apps Script，自動建立 Google 表單。") : null;
 
     let toastEl, toastT;
     const toast = m => {
@@ -363,7 +367,7 @@ button.sve-tog{margin-left:auto!important;font:400 13px/1.5 "Noto Sans TC",sans-
       if (!toastEl) { toastEl = document.createElement("div"); toastEl.className = "sve-toast"; document.body.appendChild(toastEl); }
       toastEl.textContent = m; toastEl.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove("show"), 2200);
     };
-    const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }, 300); };
+    const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} refreshOk(); }, 300); };
 
     function summary(doc) {
       const qs = doc.blocks.filter(b => b.t === "q" || b.t === "lk");
@@ -408,6 +412,7 @@ button.sve-tog{margin-left:auto!important;font:400 13px/1.5 "Noto Sans TC",sans-
       if (d.note) h += '<details class="sve-note"><summary>AI 回覆中的其他內容（附註、說明；不列入問卷）</summary><pre>' + esc(d.note) + '</pre></details>';
       main.innerHTML = h;
       main.querySelectorAll("textarea").forEach(autoH);
+      refreshOk();
     }
     const addBtns = i => '<button type="button" data-add="q" data-at="' + i + '">＋題目</button><button type="button" data-add="fill" data-at="' + i + '">＋填空題</button><button type="button" data-add="lk" data-at="' + i + '">＋量表題</button><button type="button" data-add="text" data-at="' + i + '">＋文字</button><button type="button" data-add="part" data-at="' + i + '">＋部份標題</button>';
     function blockHtml(b, i) {
@@ -520,15 +525,47 @@ button.sve-tog{margin-left:auto!important;font:400 13px/1.5 "Noto Sans TC",sans-
       }
     }
 
-    /* 步驟 4（建立 Google 表單）：「複製指令與問卷內容」把建立表單指令與第 3 步目前的問卷一起複製，不需上傳 Word */
-    const gasActs = o.before && o.before.classList.contains("gas-card") && o.before.querySelector(".gas-actions");
-    const gasPre = o.before && o.before.querySelector("#gasPrompt");
+    /* 預覽並確認問卷（步驟 3 與建立 Google 表單之間）：確認後才能「複製指令與問卷內容」；確認後若再編輯問卷，須重新確認 */
+    const okStep = (o.step || 3) + 1;
+    const okCard = document.createElement("section");
+    okCard.className = "sve-card sve-ok";
+    okCard.innerHTML = '<h2><span class="sve-step">' + okStep + '</span>預覽並確認問卷</h2>'
+      + '<p class="sve-lead">請檢查下方問卷內容是否正確；需要修改請回到步驟 ' + (o.step || 3) + '。確認無誤後按「確認問卷內容」，即可到下一步一鍵複製指令，請 AI 產生 Google 表單程式碼。</p>'
+      + '<div class="sve-preview"></div>'
+      + '<div class="sve-row" style="margin-top:12px"><button type="button" class="pri sve-okbtn">確認問卷內容</button><span class="sve-msg sve-okmsg"></span></div>';
+    o.before.parentNode.insertBefore(okCard, o.before);
+    const okPrev = okCard.querySelector(".sve-preview"), okBtn = okCard.querySelector(".sve-okbtn"), okMsg = okCard.querySelector(".sve-okmsg");
+    const hasQ = () => !!(st.doc && st.doc.blocks.some(b => b.t === "q" || b.t === "lk"));
+    const sig = () => JSON.stringify(st.doc);
+    const isOk = () => hasQ() && st.okSig === sig();
+    let gb = null, gbNote = null;
+    function refreshOk() {
+      if (!hasQ()) { okPrev.innerHTML = '<p class="sve-msg">請先在步驟 ' + (o.step || 3) + ' 貼上並解析 AI 回覆。</p>'; okBtn.disabled = true; okMsg.textContent = ""; }
+      else { okPrev.innerHTML = viewHtml(st.doc); okBtn.disabled = false; okMsg.textContent = isOk() ? "已確認問卷內容" : (st.okSig ? "問卷在確認後有修改，請重新確認" : ""); }
+      okBtn.textContent = isOk() ? "已確認" : "確認問卷內容";
+      if (gb) { gb.disabled = !isOk(); gbNote.textContent = isOk() ? "" : "請先在步驟 " + okStep + " 確認問卷內容。"; }
+    }
+    okBtn.addEventListener("click", () => {
+      if (!hasQ()) return;
+      st.okSig = sig(); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
+      refreshOk();
+      if (gasFold) gasFold.set(true);
+      o.before.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
+    /* 建立 Google 表單：「複製指令與問卷內容」把建立表單指令與確認後的問卷一起複製，不需上傳 Word */
+    const gasStep = o.before.querySelector(".gas-step");
+    if (gasStep && o.before.classList.contains("gas-card")) gasStep.textContent = okStep + 1;
+    const gasActs = o.before.classList.contains("gas-card") && o.before.querySelector(".gas-actions");
+    const gasPre = o.before.querySelector("#gasPrompt");
     if (gasActs && gasPre) {
-      const gb = document.createElement("button");
+      gb = document.createElement("button");
       gb.type = "button"; gb.textContent = "複製指令與問卷內容";
       gasActs.insertBefore(gb, gasActs.firstChild);
+      gbNote = document.createElement("span"); gbNote.className = "gas-note";
+      gb.insertAdjacentElement("afterend", gbNote);
       gb.addEventListener("click", async () => {
-        if (!st.doc || !st.doc.blocks.some(b => b.t === "q" || b.t === "lk")) { toast("請先在步驟 " + (o.step || 3) + " 貼上並解析 AI 回覆"); return; }
+        if (!isOk()) return;
         const t = gasPre.textContent.trim() + "\n\n【問卷內容】\n" + toText(st.doc);
         try { await navigator.clipboard.writeText(t); toast("已複製指令與問卷內容，貼到 AI 對話即可"); }
         catch (e) {
@@ -541,6 +578,7 @@ button.sve-tog{margin-left:auto!important;font:400 13px/1.5 "Noto Sans TC",sans-
 
     if (st.doc) pmsg.textContent = "已還原上次的編輯內容：" + summary(st.doc) + "。";
     render();
+    refreshOk();
   }
 
   window.SurveyEditor = { mount, parse, toText, toDocx };

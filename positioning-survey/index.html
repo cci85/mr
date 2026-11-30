@@ -194,17 +194,17 @@ footer{max-width:1280px;margin:0 auto;padding:8px 16px 32px;color:var(--muted);f
     .gas-card summary{cursor:pointer;font-size:13px;color:var(--ink-soft,var(--muted,#5f6b64))}
     .gas-card pre{white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:13px;line-height:1.7;background:var(--code-surface,var(--code-bg,#fbfbf8));border:1px solid var(--code-border,var(--line,#dcdfd8));border-radius:8px;padding:12px 14px;margin:8px 0 0;max-height:360px;overflow:auto}
   </style>
-  <h2 id="gas-h"><span class="gas-step">4</span>建立 Google 表單</h2>
+  <h2 id="gas-h"><span class="gas-step">5</span>建立 Google 表單</h2>
   <p class="gas-lead">問卷定稿後，可以用下面這段指令請 AI 撰寫 Google Apps Script 程式碼，執行後自動建立對應的 Google 表單。</p>
   <ol>
-    <li>在第 3 步檢查、編輯問卷。</li>
-    <li>按「複製指令與問卷內容」，貼到 AI 對話（Gemini、ChatGPT 或 Claude 皆可），AI 會產生完整的程式碼，不需要上傳 Word 檔。若想改用 Word 檔，可下載 Word 問卷並在 AI 對話中上傳，再貼上「建立 Google 表單指令」。</li>
+    <li>在第 3 步檢查、編輯問卷，並在第 4 步預覽、按「確認問卷內容」。</li>
+    <li>按「複製指令與問卷內容」，貼到 AI 對話（Gemini、ChatGPT 或 Claude 皆可），AI 會產生完整的程式碼，不需要上傳 Word 檔。若想改用 Word 檔，可下載 Word 問卷並在 AI 對話中上傳，再按「只複製指令（搭配上傳 Word 檔）」貼上。</li>
     <li>到 <a href="https://script.google.com/home" target="_blank" rel="noopener">https://script.google.com/home</a> 按「新專案」，清除原先預設內容後，貼上程式碼，先按儲存，再按「執行」，依畫面完成 Google 帳號授權。</li>
     <li>執行完成後，在下方「執行紀錄」複製表單的填答網址與編輯網址。</li>
   </ol>
   <div class="gas-actions">
-    <button type="button" id="gasCopyBtn">複製建立 Google 表單指令</button>
-    <span class="gas-note" id="gasCopyNote">「複製指令與問卷內容」會附上第 3 步目前的問卷；「建立 Google 表單指令」本身固定不變。</span>
+    <button type="button" id="gasCopyBtn" class="gas-sub">只複製指令（搭配上傳 Word 檔）</button>
+    <span class="gas-note" id="gasCopyNote">一般請用「複製指令與問卷內容」，會連同第 4 步確認的問卷一起複製；另一個按鈕只複製指令，適合已把 Word 問卷上傳到 AI 對話時使用。</span>
   </div>
   <details>
     <summary>檢視指令內容</summary>
@@ -242,7 +242,7 @@ footer{max-width:1280px;margin:0 auto;padding:8px 16px 32px;color:var(--muted);f
       btn.textContent = ok ? '已複製' : '請手動選取下方文字複製';
       note.textContent = ok ? '已複製到剪貼簿，貼到 AI 對話視窗即可' : '';
       if (!ok){ pre.closest('details').open = true; }
-      setTimeout(function(){ btn.textContent = '複製建立 Google 表單指令'; }, 1800);
+      setTimeout(function(){ btn.textContent = '只複製指令（搭配上傳 Word 檔）'; }, 1800);
     }
     btn.addEventListener('click', function(){
       var text = pre.textContent;
