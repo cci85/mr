@@ -187,7 +187,7 @@ footer{max-width:1280px;margin:0 auto;padding:8px 16px 32px;color:var(--muted);f
     .gas-card p.gas-lead{margin:0 0 12px;color:var(--ink-soft,var(--muted,#5f6b64));font-size:14px}
     .gas-card ol{margin:0 0 14px;padding-left:22px;font-size:14px;line-height:1.75}
     .gas-card ol a{color:var(--accent-strong,var(--accent,#2f6b4f));font-weight:600}
-    .gas-card .gas-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+    .gas-card .gas-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:6px 0 8px}
     .gas-card button{font:inherit;font-weight:700;font-size:14px;border:none;border-radius:8px;padding:9px 18px;cursor:pointer;background:var(--accent,#2f6b4f);color:var(--accent-contrast,var(--accent-ink,#fff))}
     .gas-card .gas-note{font-size:13px;color:var(--ink-faint,var(--muted,#5f6b64))}
     .gas-card details{margin-top:12px}
@@ -198,11 +198,10 @@ footer{max-width:1280px;margin:0 auto;padding:8px 16px 32px;color:var(--muted);f
   <p class="gas-lead">問卷定稿後，網站會依第 4 步確認的問卷直接產生 Google Apps Script 程式碼，執行後自動建立對應的 Google 表單，不需要透過 AI。所有題目皆設為必填；量表題兩端預設為「非常不同意」與「非常同意」。</p>
   <ol>
     <li>在第 3 步檢查、編輯問卷，並在第 4 步預覽、按「確認問卷內容」。</li>
-    <li>按「複製 Apps Script 程式碼」。</li>
+    <li>按「複製 Apps Script 程式碼」。<div class="gas-actions"></div></li>
     <li>到 <a href="https://script.google.com/home" target="_blank" rel="noopener">https://script.google.com/home</a> 按「新專案」，清除原先預設內容後，貼上程式碼，先按儲存，再按「執行」，依畫面完成 Google 帳號授權。</li>
     <li>執行完成後，在下方「執行紀錄」複製表單的填答網址與編輯網址。</li>
   </ol>
-  <div class="gas-actions"></div>
   <details>
     <summary>檢視程式碼</summary>
     <pre id="gasCode"></pre>
