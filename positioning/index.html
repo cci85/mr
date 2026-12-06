@@ -102,6 +102,9 @@ ol.steps{margin:0 0 12px;padding-left:22px;font-size:14px}
 .faint{color:var(--ink-faint)}
 .chartbox{border:none}
 .chartbox svg{display:block;max-width:none}
+.chartbox .map-label{cursor:grab;touch-action:none}
+.chartbox .map-label.dragging{cursor:grabbing}
+.chartbox .map-label:hover text{text-decoration:underline}
 .fa1 td.c,.fa1 th{text-align:center;vertical-align:middle;white-space:nowrap}
 .fa1 td,.fa1 th{border:1px solid var(--border-strong)}
 .fa1 td.l{white-space:normal;min-width:260px}
@@ -209,8 +212,10 @@ footer{margin-top:28px;color:var(--ink-faint);font-size:13px}
   <section class="panel" id="sec-map" aria-labelledby="h5s" hidden>
     <h2 id="h5s"><span class="step">5</span>知覺定位圖</h2>
     <p class="hint">評分表經雙重中心化（減去品牌平均與特質平均）後進行主成分分析，取前兩個主成分繪圖。品牌以圓表示，圓的面積與最近一次消費比例成正比；特質以箭頭表示，品牌愈靠近箭頭方向，愈具有該特質，箭頭愈粗表示偏好勾選率愈高；理想點（☆）以偏好題的勾選率作為補充點投影，計算方式與品牌相同。座標軸不命名，只標示解釋變異量。</p>
+    <p class="hint">圖上的文字（品牌名稱、特質名稱、理想點）可以用滑鼠拖曳調整位置，圓、箭頭與理想點不會移動；複製與下載的圖會使用調整後的位置。</p>
     <div class="chartbox" id="map-out"></div>
     <div class="row">
+      <button type="button" id="btn-reset-labels">還原文字位置</button>
       <button type="button" id="btn-copy-map">複製圖1（貼到 Word）</button>
       <button type="button" id="btn-png-map">下載圖1 PNG</button>
     </div>
@@ -564,14 +569,21 @@ function mapSVG(){
     }
     if (!moved) break;
   }
+  // 使用者拖曳過的文字：在自動排版的位置上加上位移
+  const off=labOff();
+  labs.forEach(A=>{ A.key=(A.ideal?"i:":"a:")+A.t; const o=off[A.key]; if (o){ A.x+=o[0]; A.y+=o[1]; } });
   labs.forEach(A=>{ const far=Math.hypot(A.x-A.ax,A.y-A.ay)>A.w/2+A.h/2+(A.ideal?22:14);
     if (far){ const nx=Math.max(A.x-A.w/2,Math.min(A.ax,A.x+A.w/2)), ny=Math.max(A.y-A.h/2,Math.min(A.ay,A.y+A.h/2)); g+='<line x1="'+A.ax.toFixed(1)+'" y1="'+A.ay.toFixed(1)+'" x2="'+nx.toFixed(1)+'" y2="'+ny.toFixed(1)+'" stroke="'+(A.ideal?"#e0a080":"#9db3dd")+'" stroke-width="1" stroke-dasharray="2 3"/>'; } });
   // 品牌
   let bt=""; R.F.forEach((f,i)=>{ const x=X(f[0]), y=Y(f[1]), r=rad[i], nm=R.names[i], tw=textW(nm,13);
     g+='<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+r.toFixed(1)+'" fill="none" stroke="#222" stroke-width="1.3"/>';
+    const bk="b:"+nm, bo=off[bk]||[0,0], ty=tw<=2*r-6?y+4.5:y+r+15;
+    if (off[bk]){ const lx=x+bo[0], ly=ty-4.5+bo[1], d=Math.hypot(lx-x,ly-y); if (d>r+14){ const ux=(lx-x)/d, uy=(ly-y)/d; g+='<line x1="'+(x+ux*r).toFixed(1)+'" y1="'+(y+uy*r).toFixed(1)+'" x2="'+(lx-ux*Math.min(tw/2,d-r)).toFixed(1)+'" y2="'+(ly-uy*8).toFixed(1)+'" stroke="#aaa" stroke-width="1" stroke-dasharray="2 3"/>'; } }
+    bt+='<g class="map-label" data-k="'+esc(bk)+'" transform="translate('+bo[0].toFixed(1)+','+bo[1].toFixed(1)+')">';
     if (tw<=2*r-6) bt+='<text x="'+x.toFixed(1)+'" y="'+(y+4.5).toFixed(1)+'" font-size="13" fill="#111" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3">'+esc(nm)+'</text>';
     else bt+='<text x="'+x.toFixed(1)+'" y="'+(y+r+15).toFixed(1)+'" font-size="13" fill="#111" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3">'+esc(nm)+'</text>';
     if (R.share) bt+='<text x="'+x.toFixed(1)+'" y="'+(tw<=2*r-6?(y+19):(y+r+29)).toFixed(1)+'" font-size="10.5" fill="#555" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3">'+pct1(R.share[i])+'</text>';
+    bt+='</g>';
   });
   g+=arrows+bt;
   // 理想點
@@ -579,7 +591,7 @@ function mapSVG(){
   R.ideals.forEach(o=>{ const x=X(o.xy[0]), y=Y(o.xy[1]), main=o.main, col=main?"#c00000":"#c55a11";
     g+='<polygon points="'+star(x,y,main?17:13,main?7.5:5.5)+'" fill="#fff" stroke="'+col+'" stroke-width="2"/>';
   });
-  labs.forEach(A=>{ if (A.ideal){ g+='<text x="'+A.x.toFixed(1)+'" y="'+(A.y+4.5).toFixed(1)+'" font-size="12.5" font-weight="700" fill="'+A.col+'" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3">'+esc(A.t)+'</text>'; return; } g+='<text x="'+A.x.toFixed(1)+'" y="'+(A.y-2).toFixed(1)+'" font-size="12.5" fill="#1f3c74" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3">'+esc(A.t)+'</text><text x="'+A.x.toFixed(1)+'" y="'+(A.y+12).toFixed(1)+'" font-size="11" fill="#4f6aa0" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3">'+pct(A.p)+'</text>'; });
+  labs.forEach(A=>{ g+='<g class="map-label" data-k="'+esc(A.key)+'">'; if (A.ideal){ g+='<text x="'+A.x.toFixed(1)+'" y="'+(A.y+4.5).toFixed(1)+'" font-size="12.5" font-weight="700" fill="'+A.col+'" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3">'+esc(A.t)+'</text></g>'; return; } g+='<text x="'+A.x.toFixed(1)+'" y="'+(A.y-2).toFixed(1)+'" font-size="12.5" fill="#1f3c74" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3">'+esc(A.t)+'</text><text x="'+A.x.toFixed(1)+'" y="'+(A.y+12).toFixed(1)+'" font-size="11" fill="#4f6aa0" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3">'+pct(A.p)+'</text></g>'; });
   // 圖例
   const ly=Hh-38;
   g+='<text x="'+(W/2)+'" y="'+ly+'" font-size="11.5" fill="#555" text-anchor="middle">'+(R.share?"○ 品牌：圓面積與最近一次消費比例成正比　":"○ 品牌　")+"→ 特質：箭頭粗細依偏好勾選率，特質名稱下方為偏好勾選率　☆ 理想點"+'</text>';
@@ -587,6 +599,42 @@ function mapSVG(){
   return '<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+Hh+'" viewBox="0 0 '+W+' '+Hh+'" font-family="\'Noto Sans TC\',\'PingFang TC\',\'Microsoft JhengHei\',sans-serif">'+defs+g+'</svg>';
 }
 function renderMap(){ $("map-out").innerHTML=mapSVG(); }
+/* ---------- 拖曳文字：記錄相對於自動排版位置的位移，依品牌與特質組合分開記在瀏覽器 ---------- */
+function labSig(){ const R=S.R; return R?R.names.join("|")+"#"+R.attrs.join("|"):""; }
+function labAll(){ try{ return JSON.parse(localStorage.getItem("mr.positioning.labOff")||"{}"); }catch(e){ return {}; } }
+function labOff(){ return labAll()[labSig()]||{}; }
+function labSet(o){ try{ const a=labAll(); if (o&&Object.keys(o).length) a[labSig()]=o; else delete a[labSig()]; localStorage.setItem("mr.positioning.labOff",JSON.stringify(a)); }catch(e){} }
+let labDrag=null, labUndo=null;
+$("map-out").addEventListener("pointerdown",e=>{
+  const gEl=e.target.closest(".map-label"); if (!gEl) return;
+  const svg=gEl.ownerSVGElement, ctm=svg&&svg.getScreenCTM(); if (!ctm) return;
+  e.preventDefault();
+  const inv=ctm.inverse(), pt=svg.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY; const st=pt.matrixTransform(inv);
+  const m=/translate\(([-\d.]+),([-\d.]+)\)/.exec(gEl.getAttribute("transform")||"");
+  labDrag={g:gEl, svg, inv, sx:st.x, sy:st.y, bx:m?+m[1]:0, by:m?+m[2]:0, dx:0, dy:0};
+  gEl.setPointerCapture(e.pointerId); gEl.classList.add("dragging");
+});
+$("map-out").addEventListener("pointermove",e=>{
+  if (!labDrag) return;
+  const pt=labDrag.svg.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY; const c=pt.matrixTransform(labDrag.inv);
+  labDrag.dx=c.x-labDrag.sx; labDrag.dy=c.y-labDrag.sy;
+  labDrag.g.setAttribute("transform","translate("+(labDrag.bx+labDrag.dx).toFixed(1)+","+(labDrag.by+labDrag.dy).toFixed(1)+")");
+});
+function labEnd(){
+  if (!labDrag) return;
+  const d=labDrag; labDrag=null; d.g.classList.remove("dragging");
+  if (Math.abs(d.dx)+Math.abs(d.dy)<1) return;
+  const k=d.g.dataset.k, o=labOff(), cur=o[k]||[0,0]; o[k]=[cur[0]+d.dx, cur[1]+d.dy];
+  labSet(o); labUndo=null; $("btn-reset-labels").textContent="還原文字位置"; renderMap();
+}
+$("map-out").addEventListener("pointerup",labEnd);
+$("map-out").addEventListener("pointercancel",labEnd);
+$("btn-reset-labels").addEventListener("click",()=>{
+  const b=$("btn-reset-labels");
+  if (labUndo){ labSet(labUndo); labUndo=null; b.textContent="還原文字位置"; renderMap(); toast("已恢復先前調整的文字位置"); return; }
+  const cur=labOff(); if (!Object.keys(cur).length){ toast("文字已在自動排版的位置"); return; }
+  labUndo=cur; labSet(null); b.textContent="復原剛才的調整"; renderMap(); toast("已還原文字位置；若是誤按，請按「復原剛才的調整」");
+});
 function svgToPng(svg,cb){
   const img=new Image(), m=/width="(\d+)" height="(\d+)"/.exec(svg), w=+m[1], h=+m[2], k=3;
   img.onload=()=>{ const c=document.createElement("canvas"); c.width=w*k; c.height=h*k; const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(img,0,0,c.width,c.height); c.toBlob(cb,"image/png"); };
