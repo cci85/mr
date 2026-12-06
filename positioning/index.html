@@ -183,6 +183,7 @@ footer{margin-top:28px;color:var(--ink-faint);font-size:13px}
       <div class="fname"><label for="sel-seg">市場區隔變數（選填）<span>用來檢驗各區隔的偏好是否不同</span></label><select id="sel-seg"></select></div>
       <div class="fname"><label for="in-target">研究標的<span>例：包裝綠茶；寫入報告指令</span></label><input type="text" id="in-target"></div>
       <div class="fname"><label for="sel-focal">本研究品牌（選填）<span>選擇後，定位策略只針對此品牌撰寫</span></label><select id="sel-focal"></select></div>
+      <div class="fname"><label for="sel-comp">主要競爭品牌（選填）<span>用於隱性重要性比較表的績效比；未選擇時，每項特質以其他品牌中聯想率最高者為比較對象</span></label><select id="sel-comp"></select></div>
     </div>
     <div class="row">
       <label class="inline">顯著水準 α <select id="sel-alpha"><option value="0.2">.20</option><option value="0.1">.10</option><option value="0.05">.05</option></select></label>
@@ -434,9 +435,14 @@ function renderSize(){
   const yn=S.single.filter(o=>o.u.size<=2&&[...o.u].every(v=>YN_RE.test(v)));
   tl.innerHTML=S.brandCodes.map(c=>'<div class="fname"><label>'+esc(S.names[c])+'<span>「曾經'+esc(S.expVerb)+'」是非題，回答「是」視為曾經'+esc(S.expVerb)+'</span></label><select data-tc="'+esc(c)+'"><option value="">（未選擇）</option>'+yn.map(o=>'<option value="'+esc(o.h)+'"'+(o.h===S.trial[c]?" selected":"")+'>'+esc(o.h)+'</option>').join("")+'</select></div>').join("");
 }
+function renderComp(){
+  const cur=$("sel-comp").value, f=$("sel-focal").value;
+  $("sel-comp").innerHTML='<option value="">（不指定，每項特質取聯想率最高的其他品牌）</option>'+S.brandCodes.filter(c=>c!==f).map(c=>'<option value="'+esc(c)+'"'+(c===cur?" selected":"")+'>'+esc(S.names[c])+'</option>').join("");
+}
 function renderFocal(){
   const cur=$("sel-focal").value;
   $("sel-focal").innerHTML='<option value="">（不指定，所有品牌都寫）</option>'+S.brandCodes.map(c=>'<option value="'+esc(c)+'"'+(c===cur?" selected":"")+'>'+esc(S.names[c])+'</option>').join("");
+  renderComp();
 }
 $("brand-list").addEventListener("change",e=>{
   const c=e.target.dataset.bc; if (c!=null){ S.brandCodes=S.codes.filter(x=>x!==S.pref&&($('brand-list').querySelector('[data-bc="'+CSS.escape(x)+'"]')||{}).checked); renderFocal(); renderSize(); compute(); }
@@ -447,7 +453,8 @@ $("sel-buy").addEventListener("change",e=>{ S.buy=e.target.value; renderSize(); 
 $("sel-size").addEventListener("change",e=>{ S.size=e.target.value; renderSize(); compute(); });
 $("trial-list").addEventListener("change",e=>{ const c=e.target.dataset.tc; if (c!=null){ S.trial[c]=e.target.value; S.expVerb=expVerbOf(e.target.value||Object.values(S.trial).find(x=>x)); renderSize(); compute(); } });
 $("sel-seg").addEventListener("change",e=>{ S.seg=e.target.value; compute(); });
-["sel-alpha","in-thr","sel-ideal","sel-focal"].forEach(id=>$(id).addEventListener("change",compute));
+["sel-alpha","in-thr","sel-ideal","sel-focal","sel-comp"].forEach(id=>$(id).addEventListener("change",compute));
+$("sel-focal").addEventListener("change",renderComp);
 $("in-thr").addEventListener("input",compute);
 $("in-target").addEventListener("input",()=>{ try{ localStorage.setItem("mr.researchTarget",$("in-target").value.trim()); }catch(e){} renderPrompt(); });
 
@@ -663,12 +670,20 @@ function computeImp(){
   const dl=Math.hypot(dir[0],dir[1]), il=Math.hypot(R.I[0],R.I[1]);
   const Ib=dl>0&&il>0?[dir[0]/dl*il,dir[1]/dl*il]:null;
   const ang=Ib?Math.acos(Math.max(-1,Math.min(1,(Ib[0]*R.I[0]+Ib[1]*R.I[1])/(il*il))))*180/Math.PI:null;
-  // 自陳 vs 隱性：以中位數劃分高低
-  const med=a=>{ const s=a.slice().sort((x,z)=>x-z), m=s.length; return m%2?s[(m-1)/2]:(s[m/2-1]+s[m/2])/2; };
-  const mP=med(R.P), mB=med(beta);
+  // 自陳 vs 隱性：以平均數劃分高低（Deng et al., 2008 以重要性平均數劃分）
+  const avg=a=>a.reduce((x,z)=>x+z,0)/a.length;
+  const mP=avg(R.P), mB=avg(beta);
   const rank=a=>a.map(v=>1+a.filter(z=>z>v).length);
-  const flag=attrs.map((_,j)=>R.P[j]>mP&&beta[j]<mB?"自陳高、隱性低":R.P[j]<mP&&beta[j]>mB?"自陳低、隱性高":"");
-  return {N,G,K,R2,R2w,B,seO:B.map((_,j)=>seO[1+j]),seC:B.map((_,j)=>seC[1+j]),beta,t,p,vif,rw,alpha,Ib,ang,mP,mB,rP:rank(R.P),rB:rank(beta),flag,ref:R.names[0],dist:R.F.map(f=>Ib?Math.hypot(f[0]-Ib[0],f[1]-Ib[1]):null)};
+  const flag=attrs.map((_,j)=>(R.P[j]>=mP?"自陳高":"自陳低")+"、"+(beta[j]>=mB?"隱性高":"隱性低"));
+  // 績效比（Deng et al., 2008）：本研究品牌聯想率 ÷ 比較品牌聯想率；比較品牌為指定的主要競爭品牌，未指定時取該特質聯想率最高的其他品牌
+  const fCode=$("sel-focal").value, fi=fCode?R.bc.indexOf(fCode):-1, cCode=$("sel-comp").value, ci=cCode&&cCode!==fCode?R.bc.indexOf(cCode):-1;
+  let perf=null;
+  if (fi>=0){
+    perf=attrs.map((_,j)=>{ let k=ci; if (k<0) R.X.forEach((r,i)=>{ if (i!==fi&&(k<0||r[j]>R.X[k][j])) k=i; }); const d=R.X[k][j]; return {k, r:d>0?R.X[fi][j]/d:null}; });
+    const hi=j=>beta[j]>=mB, conc=attrs.map((_,j)=>j).filter(j=>perf[j].r!=null&&perf[j].r<1&&hi(j)).sort((a,b)=>beta[b]-beta[a]);
+    perf.forEach((o,j)=>{ o.q=o.r==null?"—":o.r<1?(hi(j)?"集中改善（"+(conc.indexOf(j)+1)+"）":"低優先"):(hi(j)?"繼續保持":"可能過度投入"); });
+  }
+  return {N,G,K,R2,R2w,B,seO:B.map((_,j)=>seO[1+j]),seC:B.map((_,j)=>seC[1+j]),beta,t,p,vif,rw,alpha,Ib,ang,mP,mB,rP:rank(R.P),rB:rank(beta),flag,perf,fi,ci,ref:R.names[0],dist:R.F.map(f=>Ib?Math.hypot(f[0]-Ib[0],f[1]-Ib[1]):null)};
 }
 function impOrder(){ const im=S.R.imp; return S.R.attrs.map((_,j)=>j).sort((a,b)=>im.beta[b]-im.beta[a]); }
 const sgnDec=(x,d)=>(x<0?"−":"")+Math.abs(x).toFixed(d).replace(/^0(?=\.)/,"");
@@ -685,11 +700,14 @@ function t4Note(){ const R=S.R, im=R.imp;
   return "註：資料堆疊為「受訪者 × 品牌」，n = "+im.N+" 列（"+im.G+" 位受訪者 × "+R.bc.length+" 個品牌）。依變數為品牌忠誠度（滿意度、再購可能性、推薦可能性三題平均；各品牌 Cronbach's α = "+alphaRange(im)+"，門檻為 .70；Hair et al., 2014），自變數為該品牌的特質聯想（0／1）；模型另含品牌虛擬變數（參照組："+R.names[0]+"），R² = "+fa(im.R2)+"。t 與 p 以叢集穩健標準誤計算（以受訪者為叢集，CR1），df = "+(im.G-1)+"；粗體 p 值表示 p < .05。VIF 在含品牌虛擬變數的模型中計算。"+(im.rw?"相對權重（Johnson, 2000）先排除各品牌平均差異後計算，合計等於組內 R² = "+fa(im.R2w)+"；相對權重差距小時不宜解讀為重要性確有差別。":"")+"依 β 由大到小排列。"; }
 function t5HTML(word){
   const R=S.R, im=R.imp, {td,th,open}=cellFns(word);
-  let h=open+'<thead><tr>'+th("定位基礎")+th("自陳偏好<br>勾選率")+th("排名")+th("隱性重要性<br>β")+th("排名")+th("比較")+'</tr></thead><tbody>';
-  R.order.forEach(j=>{ h+='<tr>'+td(esc(R.attrs[j]),"left")+td(pct(R.P[j]))+td(im.rP[j])+td(sgnDec(im.beta[j],3)+(im.beta[j]<0?"†":""))+td(im.rB[j])+td(esc(im.flag[j]))+'</tr>'; });
+  const pf=im.perf, pc=pf&&im.ci<0;
+  let h=open+'<thead><tr>'+th("定位基礎")+th("自陳偏好<br>勾選率")+th("排名")+th("隱性重要性<br>β")+th("排名")+th("比較")+(pf?th("績效比")+(pc?th("比較品牌"):"")+th("建議"):"")+'</tr></thead><tbody>';
+  R.order.forEach(j=>{ h+='<tr>'+td(esc(R.attrs[j]),"left")+td(pct(R.P[j]))+td(im.rP[j])+td(sgnDec(im.beta[j],3)+(im.beta[j]<0?"†":""))+td(im.rB[j])+td(esc(im.flag[j]))+(pf?td(pf[j].r==null?"—":pf[j].r.toFixed(2))+(pc?td(esc(R.names[pf[j].k])):"")+td(esc(pf[j].q)):"")+'</tr>'; });
   return h+'</tbody></table>';
 }
-function t5Note(){ const im=S.R.imp; return "註：依自陳偏好勾選率由高到低排列。「自陳高、隱性低」表示自陳偏好勾選率高於中位數（"+pct(im.mP)+"）而 β 低於中位數（"+sgnDec(im.mB,3)+"）；「自陳低、隱性高」則相反。† 表示 β 為負，不納入隱性理想點的投影。"; }
+function t5Note(){ const R=S.R, im=R.imp; let t="註：依自陳偏好勾選率由高到低排列。「比較」以平均數劃分高低：自陳偏好勾選率平均數為 "+pct(im.mP)+"，β 平均數為 "+sgnDec(im.mB,3)+"，達平均數以上為「高」。† 表示 β 為負，不納入隱性理想點的投影。";
+  if (im.perf) t+="績效比 = "+R.names[im.fi]+"的聯想率 ÷ "+(im.ci>=0?R.names[im.ci]+"的聯想率":"其他品牌中該特質聯想率最高者（見「比較品牌」）")+"，大於 1 表示具優勢，小於 1 表示劣勢；比較品牌聯想率為 0 時以「—」表示。「建議」依修正重要性－績效分析（Deng et al., 2008），以 β 平均數與績效比 1 劃分為集中改善、繼續保持、可能過度投入、低優先四類，「集中改善」後的數字為依 β 由大到小的改善優先順序。";
+  return t; }
 function renderImp(){
   if (!S.R) return;
   const R=S.R, cols=R.bc.map(loyCols), ok=cols.every(x=>x);
@@ -858,7 +876,8 @@ $("btn-xlsx").addEventListener("click",()=>{
     t4.push([]); t4.push(["R²",r4(im.R2)]); t4.push(["組內R²",im.R2w==null?"":r4(im.R2w)]); t4.push(["堆疊列數",im.N]); t4.push(["受訪者（叢集）數",im.G]); t4.push(["品牌虛擬變數參照組",im.ref]);
     t4.push([]); t4.push(["品牌","忠誠度 Cronbach's α"]); R.names.forEach((nm,i)=>t4.push([nm,im.alpha[i]==null?"":r4(im.alpha[i])]));
     XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(t4),"隱性重要性迴歸");
-    const t5=[["定位基礎","自陳偏好勾選率","排名","β","排名","比較"]].concat(R.order.map(j=>[R.attrs[j],r4(R.P[j]),im.rP[j],r4(im.beta[j]),im.rB[j],im.flag[j]]));
+    const pf=im.perf, pc=pf&&im.ci<0;
+    const t5=[["定位基礎","自陳偏好勾選率","排名","β","排名","比較",...(pf?["績效比",...(pc?["比較品牌"]:[]),"建議"]:[])]].concat(R.order.map(j=>[R.attrs[j],r4(R.P[j]),im.rP[j],r4(im.beta[j]),im.rB[j],im.flag[j],...(pf?[pf[j].r==null?"":r4(pf[j].r),...(pc?[R.names[pf[j].k]]:[]),pf[j].q]:[])]));
     if (im.Ib){ t5.push([]); t5.push(["隱性理想點座標（百分點）",r4(im.Ib[0]*100),r4(im.Ib[1]*100)]); t5.push(["與自陳理想點方向差（度）",r4(im.ang)]); }
     XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(t5),"自陳vs隱性");
   }
@@ -887,7 +906,7 @@ function promptText(){
   L.push("（一）評分表分析：引述表1。先說明理想點勾選率最高的幾項特質，代表"+tg+"消費者重視的定位基礎；再逐項說明這些重要特質由哪些品牌表現最好（以表中粗斜體為依據，粗斜體代表排除品牌規模與特質普及程度後仍明顯較高）。若某項特質偏好勾選率高、但各品牌的勾選率相近，指出它是同質點（POP），不足以區分品牌。");
   if (sg) L.push("（二）市場區隔的偏好差異：引述表2，第一句寫「本研究令顯著水準 α = "+fa(sg.alpha)+"」。說明多少項特質達顯著、哪些區隔在哪些特質上較高或較低（依 ▲▽），並依結果說明"+(R.useSeg?"各區隔偏好不同，因此知覺圖分別畫出各區隔的理想點":"各區隔的偏好大致相同，因此知覺圖只畫全體的理想點")+"。區隔名稱照抄。");
   L.push((sg?"（三）":"（二）")+"知覺圖分析：引述圖1 與表"+(sg?3:2)+"。說明讀圖方式（品牌愈靠近某特質箭頭的方向，愈具有該特質；箭頭愈粗，偏好勾選率愈高；"+(R.share?"圓面積代表"+R.sizeLbl+"；":"")+"品牌與理想點的距離愈近，愈符合消費者的偏好）。接著說明品牌的競爭結構：哪些品牌位置相近而直接競爭、哪些品牌占有獨特位置，以及各品牌與理想點的距離。"+(R.share?(R.sizeKind==="buy"?"並比較品牌位置與消費比例：靠近理想點卻消費比例偏低，或定位鮮明卻遠離理想點的品牌。":"並比較品牌位置與"+R.sizeLbl+"：靠近理想點卻"+R.sizeLbl+"偏低，或定位鮮明卻遠離理想點的品牌。"):""));
-  if (im) L.push(NUM[sNo-1]+"隱性重要性：開頭照抄下列方法說明，不要改寫：「為檢驗消費者自陳的偏好是否反映其品牌忠誠，本研究另以各品牌的品牌忠誠度（滿意度、再購可能性與推薦可能性三題平均）為依變數、該品牌的特質聯想（0／1）為自變數，將資料堆疊為『受訪者 × 品牌』進行迴歸分析（Perkins-Munn et al., 2022），並加入品牌虛擬變數以控制品牌間的整體差異。隱性重要性以標準化迴歸係數 β 表示；由於同一受訪者評估多個品牌，標準誤採以受訪者為叢集的叢集穩健標準誤（Cameron & Miller, 2015）。另以相對權重（Johnson, 2000）對照，相對權重先排除各品牌的平均差異後，分配特質所解釋的 R²。β 為負的特質代表與品牌忠誠度呈負向關係，並非消費者追求的方向，因此本研究不將其納入隱性理想點的投影；隱性理想點只表示偏好的方向（Carroll, 1972），因此與自陳理想點離原點等距。」接著引述表"+(tn+1)+"：說明哪些特質對品牌忠誠度的 β 最高且達顯著，以及相對權重是否支持相同的排序（相對權重差距小的特質，不要說成重要性確有差別）。再引述表"+(tn+2)+"：比較自陳偏好與隱性重要性，指出「自陳高、隱性低」與「自陳低、隱性高」的特質及其行銷意涵。最後回到圖1，說明隱性理想點與自陳理想點的方向差異（只比較方向，不比較與原點或品牌的距離），以及哪些品牌位在較接近隱性理想點的方向。並註明：未曾喝過該品牌的受訪者也納入分析，其再購可能性較接近購買意願。");
+  if (im) L.push(NUM[sNo-1]+"隱性重要性：開頭照抄下列方法說明，不要改寫：「為檢驗消費者自陳的偏好是否反映其品牌忠誠，本研究另以各品牌的品牌忠誠度（滿意度、再購可能性與推薦可能性三題平均）為依變數、該品牌的特質聯想（0／1）為自變數，將資料堆疊為『受訪者 × 品牌』進行迴歸分析（Perkins-Munn et al., 2022），並加入品牌虛擬變數以控制品牌間的整體差異。隱性重要性以標準化迴歸係數 β 表示；由於同一受訪者評估多個品牌，標準誤採以受訪者為叢集的叢集穩健標準誤（Cameron & Miller, 2015）。另以相對權重（Johnson, 2000）對照，相對權重先排除各品牌的平均差異後，分配特質所解釋的 R²。β 為負的特質代表與品牌忠誠度呈負向關係，並非消費者追求的方向，因此本研究不將其納入隱性理想點的投影；隱性理想點只表示偏好的方向（Carroll, 1972），因此與自陳理想點離原點等距。」接著引述表"+(tn+1)+"：說明哪些特質對品牌忠誠度的 β 最高且達顯著，以及相對權重是否支持相同的排序（相對權重差距小的特質，不要說成重要性確有差別）。再引述表"+(tn+2)+"：比較自陳偏好與隱性重要性，指出「自陳高、隱性低」與「自陳低、隱性高」的特質及其行銷意涵。"+(im.perf?"接著依表"+(tn+2)+"的績效比與建議欄，以修正重要性－績效分析（Deng et al., 2008）說明"+R.names[im.fi]+"相對於比較品牌的優勢與劣勢，並依序說明「集中改善」特質的改善優先順序。":"")+"最後回到圖1，說明隱性理想點與自陳理想點的方向差異（只比較方向，不比較與原點或品牌的距離），以及哪些品牌位在較接近隱性理想點的方向。並註明：未曾喝過該品牌的受訪者也納入分析，其再購可能性較接近購買意願。");
   L.push(NUM[sNo]+"品牌定位策略："+(fi>=0?"只針對本研究品牌「"+R.names[fi]+"」撰寫，以「"+R.names[fi]+"：〔策略主軸〕」為小標，說明其差異化點（POD）、與理想點的距離與移動方向，以及需要補強的同質點（POP）與具體行銷作法。":"依品牌逐一撰寫，每個品牌以「品牌名稱：〔策略主軸〕」為小標，各寫一段：說明其差異化點（POD）、與理想點的距離與應移動的方向，以及需要補強的同質點（POP）與具體行銷作法。")+"策略須以表1、圖1 的結果為依據，不要加入資料沒有支持的品牌特徵。"+(im?"說明移動方向時，同時參考自陳理想點與隱性理想點的方向，並引用表"+(tn+2)+"的比較結果。":""));
   L.push("");
   L.push("【資料】");
@@ -923,8 +942,9 @@ function promptText(){
     L.push(t4Note());
     L.push("");
     L.push("表"+(tn+2)+"　自陳偏好與隱性重要性的比較（依自陳偏好勾選率由高到低）");
-    L.push(["定位基礎","自陳偏好勾選率","排名","β","排名","比較"].join("｜"));
-    R.order.forEach(j=>L.push([R.attrs[j],pct(R.P[j]),im.rP[j],sgnDec(im.beta[j],3)+(im.beta[j]<0?"†":""),im.rB[j],im.flag[j]||"—"].join("｜")));
+    const pf=im.perf, pc=pf&&im.ci<0;
+    L.push(["定位基礎","自陳偏好勾選率","排名","β","排名","比較",...(pf?["績效比",...(pc?["比較品牌"]:[]),"建議"]:[])].join("｜"));
+    R.order.forEach(j=>L.push([R.attrs[j],pct(R.P[j]),im.rP[j],sgnDec(im.beta[j],3)+(im.beta[j]<0?"†":""),im.rB[j],im.flag[j]||"—",...(pf?[pf[j].r==null?"—":pf[j].r.toFixed(2),...(pc?[R.names[pf[j].k]]:[]),pf[j].q]:[])].join("｜")));
     L.push(t5Note());
     if (im.Ib) L.push("隱性理想點座標（百分點）：第一軸 "+f1(im.Ib[0]*100)+"、第二軸 "+f1(im.Ib[1]*100)+"；與自陳理想點的方向相差約 "+Math.round(im.ang)+"°。不納入投影的特質（β 為負）："+(R.attrs.filter((_,j)=>im.beta[j]<=0).join("、")||"無")+"。");
   }
@@ -932,6 +952,7 @@ function promptText(){
   L.push("參考文獻（文末列出實際引用者，APA 第 7 版）：");
   L.push("Barwise, T. P., & Ehrenberg, A. S. C. (1985). Consumer beliefs and brand usage. Journal of the Market Research Society, 27(2), 81–93.");
   if (im){ L.push("Cameron, A. C., & Miller, D. L. (2015). A practitioner's guide to cluster-robust inference. Journal of Human Resources, 50(2), 317–372."); L.push("Carroll, J. D. (1972). Individual differences and multidimensional scaling. In R. N. Shepard, A. K. Romney, & S. B. Nerlove (Eds.), Multidimensional scaling: Theory and applications in the behavioral sciences (Vol. 1, pp. 105–155). Seminar Press."); }
+  if (im&&im.perf) L.push("Deng, W.-J., Kuo, Y.-F., & Chen, W.-C. (2008). Revised importance–performance analysis: Three-factor theory and benchmarking. The Service Industries Journal, 28(1), 37–51. https://doi.org/10.1080/02642060701725412");
   L.push("Greenacre, M. (2007). Correspondence analysis in practice (2nd ed.). Chapman & Hall/CRC.");
   if (im){ L.push("Hair, J. F., Jr., Black, W. C., Babin, B. J., & Anderson, R. E. (2014). Multivariate data analysis (7th ed., Pearson new international ed.). Pearson."); L.push("Johnson, J. W. (2000). A heuristic method for estimating the relative weight of predictor variables in multiple regression. Multivariate Behavioral Research, 35(1), 1–19. https://doi.org/10.1207/S15327906MBR3501_1"); }
   if (im) L.push("Perkins-Munn, T., Evans, H., Buoye, A., Rubin, D., Keiningham, T., & Aksoy, L. (2022). Understanding segment-specific key drivers to guide strategy: The impact of value on key drivers of relative satisfaction. Journal of Creating Value, 8(2), 284–305. https://doi.org/10.1177/23949643221117661");
