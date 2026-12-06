@@ -115,6 +115,8 @@ ol.steps{margin:0 0 12px;padding-left:22px;font-size:14px}
 .savebox h3{margin-top:0}
 .kit-h{margin-top:22px}
 .fa-cap{margin:8px 0 4px;font-weight:700}
+.replybox{margin:10px 0;padding:10px 13px;border:1px solid var(--border);border-radius:8px;font-size:14px}
+.replybox textarea{display:block;margin:8px 0 4px;min-height:96px}
 .fnames{display:grid;gap:8px;margin:8px 0}
 .fname{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:6px 12px;align-items:center;padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2)}
 .fname label{font-size:14px}
@@ -255,6 +257,11 @@ footer{margin-top:28px;color:var(--ink-faint);font-size:13px}
       <span class="hint small" id="prompt-len" style="margin:0"></span>
     </div>
     <details><summary>檢視指令內容</summary><pre class="prompt" id="prompt-out"></pre></details>
+    <div class="replybox">
+      <b>貼上 AI 回覆</b>　把 AI 的完整回覆貼在下方，按「下載 Word 報告」即可取得 .docx 檔：開頭自動加上標題「知覺定位分析」，「〔插入表N〕」會換成本頁的表格（含註），「〔插入圖1〕」會換成知覺定位圖（保留拖曳後的文字位置）。
+      <textarea id="ai-reply" rows="4" placeholder="貼上 AI 的完整回覆"></textarea>
+      <div class="row"><button type="button" class="primary" id="btn-docx">下載 Word 報告（.docx）</button><span class="small" id="ai-reply-msg"></span></div>
+    </div>
   </section>
 
   <footer>所有計算都在您的瀏覽器中完成，資料不會上傳。本工具不使用 AI 服務；報告由您把指令貼到自己的 AI 對話中產生。</footer>
@@ -262,6 +269,7 @@ footer{margin-top:28px;color:var(--ink-faint);font-size:13px}
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="../docx-report.js"></script>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
@@ -961,6 +969,15 @@ function promptText(){
 }
 function renderPrompt(){ const t=promptText(); $("prompt-out").textContent=t; $("prompt-len").textContent=t?"約 "+t.length+" 字":""; }
 $("btn-copy-prompt").addEventListener("click",async()=>{ const t=promptText(); try{ await navigator.clipboard.writeText(t); toast("已複製知覺定位分析報告指令"); }catch(e){ toast("複製失敗，請展開指令內容手動複製"); } });
+/* AI 回覆 → Word 報告（共用 ../docx-report.js）；表號與報告指令一致 */
+DocxReport.bind({ textarea:"ai-reply", button:"btn-docx", msg:"ai-reply-msg", toast, filename:"知覺定位分析報告",
+  title:"知覺定位分析", ready:()=>!!S.R, notReady:"尚未完成知覺定位分析",
+  tables:()=>{ const R=S.R, sg=R.seg, im=R.imp, tn=sg?3:2, T={1:{cap:"表1　評分表", html:t1HTML(true), note:t1Note()}};
+    if (sg) T[2]={cap:"表2　各市場區隔的偏好勾選率與變異數分析", html:t2HTML(true), note:t2Note()};
+    T[tn]={cap:"表"+tn+"　品牌座標與理想點距離", html:t3HTML(true), note:t3Note()};
+    if (im){ T[tn+1]={cap:"表"+(tn+1)+"　品牌忠誠度對品牌特質聯想的迴歸結果", html:t4HTML(true), note:t4Note()}; T[tn+2]={cap:"表"+(tn+2)+"　自陳偏好與隱性重要性的比較", html:t5HTML(true), note:t5Note()}; }
+    return T; },
+  figures:()=>({1:{cap:"圖1　"+($("in-target").value.trim()||"本產品")+"品牌知覺定位圖", note:"", svg:mapSVG()}}) });
 
 /* ---------- 上傳 ---------- */
 const dz=$("dropzone");
