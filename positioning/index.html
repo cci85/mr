@@ -456,11 +456,11 @@ function compute(){
   const msg=[];
   const bc=S.brandCodes, pc=S.pref;
   if (bc.length<3) msg.push("至少需要 3 個品牌題組。");
-  if (!pc) msg.push("請選擇偏好題組。");
+  if (!pc) msg.push("請選擇屬性偏好。");
   let attrs=[];
   if (!msg.length){
     attrs=S.groups[pc].map(o=>o.attr).filter(a=>bc.every(c=>S.groups[c].some(o=>o.attr===a)));
-    if (attrs.length<3) msg.push("品牌題組與偏好題組共同的特質少於 3 項，請確認各題組的欄名（底線後的特質名稱）一致。");
+    if (attrs.length<3) msg.push("品牌題組與屬性偏好共同的特質少於 3 項，請確認各題組的欄名（底線後的特質名稱）一致。");
   }
   $("set-msg").innerHTML=msg.map(m=>'<p class="notice bad">'+esc(m)+'</p>').join("");
   ["sec-t1","sec-t2","sec-map","sec-imp","sec-prompt"].forEach(id=>$(id).hidden=!!msg.length);
