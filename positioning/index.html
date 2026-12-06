@@ -227,6 +227,22 @@ footer{margin-top:28px;color:var(--ink-faint);font-size:13px}
     </div>
   </section>
 
+  <!-- 選填：隱性重要性 -->
+  <section class="panel" id="sec-imp" aria-labelledby="himp" hidden>
+    <h2 id="himp"><span class="step">＋</span>選填：隱性重要性（迴歸推導）</h2>
+    <p class="hint">做到上面的顯性重要性（偏好勾選率）就足以撰寫報告；這一節是額外的分析，不執行時，上面的圖表與報告指令都維持原樣。執行後，以各品牌的品牌忠誠度（滿意度、再購可能性、推薦可能性三題平均）為依變數、該品牌的特質聯想（0／1）為自變數，把資料堆疊成「受訪者 × 品牌」做迴歸，並加入品牌虛擬變數；以標準化迴歸係數 β 代表隱性重要性，另列相對權重對照，並在知覺圖上加畫隱性理想點。</p>
+    <div id="imp-cols"></div>
+    <div class="row">
+      <button type="button" class="primary" id="btn-imp-run">執行隱性重要性分析</button>
+      <button type="button" id="btn-imp-off" hidden>取消隱性重要性（恢復原本的圖與指令）</button>
+    </div>
+    <div id="imp-out"></div>
+    <div class="row" id="imp-btns" hidden>
+      <button type="button" id="btn-copy-t4">複製迴歸結果表（貼到 Word）</button>
+      <button type="button" id="btn-copy-t5">複製自陳 vs 隱性比較表（貼到 Word）</button>
+    </div>
+  </section>
+
   <!-- 6 AI 報告指令 -->
   <section class="panel" id="sec-prompt" aria-labelledby="h6s" hidden>
     <h2 id="h6s"><span class="step">6</span>AI 報告指令：知覺定位分析</h2>
@@ -255,7 +271,7 @@ const f2=x=>x==null||!isFinite(x)?"—":x.toFixed(2);
 const fp=p=>p<.001?"< .001":p.toFixed(3).replace(/^0/,"");
 const fa=a=>Number(a).toFixed(2).replace(/^0/,"");
 
-const S={ file:"", headers:[], rows:[], meta:{}, gnames:{}, gstems:{}, groups:{}, codes:[], brandCodes:[], names:{}, pref:"", buy:"", seg:"", R:null };
+const S={ file:"", headers:[], rows:[], meta:{}, gnames:{}, gstems:{}, groups:{}, codes:[], brandCodes:[], names:{}, pref:"", buy:"", seg:"", R:null, imp:false };
 
 /* ---------- 統計函數 ---------- */
 function lnGamma(x){
@@ -330,7 +346,7 @@ function load(wb){
   const dn=wb.SheetNames.includes("資料")?"資料":wb.SheetNames[0];
   const aoa=aoaOf(wb,dn); if (!aoa.length){ toast("資料工作表沒有內容"); return; }
   S.headers=aoa[0].map(h=>String(h).trim()); S.rows=aoa.slice(1).filter(r=>r.some(v=>String(v).trim()!==""));
-  S.gnames={}; S.gstems={}; S.meta={};
+  S.gnames={}; S.gstems={}; S.meta={}; S.imp=false;
   if (wb.SheetNames.includes("題組")) aoaOf(wb,"題組").slice(1).forEach(r=>{ const c=String(r[0]||"").trim(); if (c){ S.gnames[c]=String(r[1]||"").trim(); S.gstems[c]=String(r[2]||"").trim(); } });
   if (wb.SheetNames.includes("欄名對照表")){
     const cb=aoaOf(wb,"欄名對照表"), hi=cb.findIndex(r=>r.some(x=>String(x).trim()==="新欄名"));
@@ -423,7 +439,7 @@ function compute(){
     if (attrs.length<3) msg.push("品牌題組與偏好題組共同的特質少於 3 項，請確認各題組的欄名（底線後的特質名稱）一致。");
   }
   $("set-msg").innerHTML=msg.map(m=>'<p class="notice bad">'+esc(m)+'</p>').join("");
-  ["sec-t1","sec-t2","sec-map","sec-prompt"].forEach(id=>$(id).hidden=!!msg.length);
+  ["sec-t1","sec-t2","sec-map","sec-imp","sec-prompt"].forEach(id=>$(id).hidden=!!msg.length);
   if (msg.length){ S.R=null; return; }
   const N=S.rows.length, colOf=(c,a)=>S.groups[c].find(o=>o.attr===a).ci;
   const rate=(c,rows)=>attrs.map(a=>{ const ci=colOf(c,a); let s=0; rows.forEach(r=>{ if (numOf(r[ci])===1) s++; }); return s/rows.length; });
@@ -471,8 +487,9 @@ function compute(){
   const ideals=[{name:"全體",xy:I,main:true}].concat(useSeg?seg.labs.map((l,g)=>({name:l,xy:seg.I[g]})):[]);
   const dist=bc.map((_,i)=>ideals.map(o=>Math.hypot(F[i][0]-o.xy[0],F[i][1]-o.xy[1])));
   const order=attrs.map((_,j)=>j).sort((a,b)=>P[b]-P[a]);
-  S.R={attrs,bc,names:bc.map(c=>S.names[c]),X,P,D,F,V,I,ve,sv,fit,share,shareOther,seg,useSeg,ideals,dist,order,N,thr:(+$("in-thr").value||5)/100};
-  renderT1(); renderT2(); renderMap(); renderT3(); renderPrompt();
+  S.R={attrs,bc,names:bc.map(c=>S.names[c]),X,P,D,F,V,I,ve,sv,fit,share,shareOther,seg,useSeg,ideals,dist,order,N,thr:(+$("in-thr").value||5)/100,imp:null};
+  if (S.imp){ const im=computeImp(); if (im&&!im.err) S.R.imp=im; else { S.imp=false; if (im&&im.err) toast(im.err); } }
+  renderT1(); renderT2(); renderMap(); renderT3(); renderImp(); renderPrompt();
 }
 
 /* ---------- 表格 ---------- */
@@ -529,16 +546,156 @@ function t3HTML(word){
 function t3Note(){ const R=S.R; return "註：座標與距離以百分點為單位（雙重中心化勾選率 × 100）；品牌依與全體理想點的距離由近到遠排列。前兩個主成分合計解釋 "+pct1(R.ve[0]+R.ve[1])+" 的變異。"+(R.share?"最近一次消費比例以全部有效樣本為分母，「以上皆非」占 "+pct1(R.shareOther)+"。":""); }
 function renderT3(){ $("t3-out").innerHTML='<div class="table-scroll">'+t3HTML(false)+'</div><p class="hint small">'+esc(t3Note())+'</p>'; }
 
+/* ---------- 選填：隱性重要性（迴歸推導） ---------- */
+/* 各品牌忠誠度三題：欄名為「品牌代碼＋…滿意／再購／推薦…」，例如 B1滿意度、B1再購率、B1推薦率 */
+function loyCols(c){
+  const ec=c.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+  const f=k=>S.headers.findIndex(h=>new RegExp("^"+ec+"(?![0-9_]).*"+k).test(h));
+  const o={sat:f("滿意"),rep:f("再購"),rec:f("推薦")};
+  return o.sat>=0&&o.rep>=0&&o.rec>=0?o:null;
+}
+function matInv(A0){
+  const n=A0.length, A=A0.map((r,i)=>r.concat(A0.map((_,j)=>i===j?1:0)));
+  for (let c=0;c<n;c++){
+    let p=c; for (let r=c+1;r<n;r++) if (Math.abs(A[r][c])>Math.abs(A[p][c])) p=r;
+    if (Math.abs(A[p][c])<1e-12) return null;
+    [A[c],A[p]]=[A[p],A[c]];
+    const d=A[c][c]; for (let j=0;j<2*n;j++) A[c][j]/=d;
+    for (let r=0;r<n;r++){ if (r===c) continue; const f=A[r][c]; if (f) for (let j=0;j<2*n;j++) A[r][j]-=f*A[c][j]; }
+  }
+  return A.map(r=>r.slice(n));
+}
+function tP(t,df){ if (!isFinite(t)) return 0; return ibeta(df/(df+t*t),df/2,0.5); }
+function cronbach(M){
+  const n=M.length, k=M[0]?M[0].length:0; if (n<3||k<2) return null;
+  const vr=a=>{ const m=a.reduce((s,x)=>s+x,0)/a.length; return a.reduce((s,x)=>s+(x-m)*(x-m),0)/(a.length-1); };
+  const vt=vr(M.map(r=>r.reduce((s,x)=>s+x,0))); if (!(vt>0)) return null;
+  let si=0; for (let j=0;j<k;j++) si+=vr(M.map(r=>r[j]));
+  return k/(k-1)*(1-si/vt);
+}
+function computeImp(){
+  const R=S.R, bc=R.bc, attrs=R.attrs, M=attrs.length, Bn=bc.length;
+  const cols=bc.map(loyCols);
+  if (cols.some(x=>!x)) return {err:"找不到部分品牌的忠誠度三題（滿意、再購、推薦），無法執行"};
+  const ac=bc.map(c=>attrs.map(a=>S.groups[c].find(o=>o.attr===a).ci));
+  const items=k=>[k.sat,k.rep,k.rec];
+  const alpha=cols.map(k=>cronbach(S.rows.map(r=>items(k).map(ci=>numOf(r[ci]))).filter(v=>v.every(x=>x!==null))));
+  const y=[], X=[], br=[], cl=[];
+  S.rows.forEach((r,ri)=>bc.forEach((c,i)=>{
+    const it=items(cols[i]).map(ci=>numOf(r[ci])); if (it.some(v=>v===null)) return;
+    y.push((it[0]+it[1]+it[2])/3); X.push(ac[i].map(ci=>numOf(r[ci])===1?1:0)); br.push(i); cl.push(ri);
+  }));
+  const N=y.length, K=1+M+Bn-1;
+  if (N<=K+2) return {err:"有效資料太少，無法執行迴歸"};
+  const Z=X.map((x,n)=>[1].concat(x,bc.slice(1).map((_,i)=>br[n]===i+1?1:0)));
+  const mean=a=>a.reduce((s,x)=>s+x,0)/a.length, sdv=a=>{ const m=mean(a); return Math.sqrt(a.reduce((s,x)=>s+(x-m)*(x-m),0)/(a.length-1)); };
+  const sdx=attrs.map((_,j)=>sdv(X.map(x=>x[j]))), sdy=sdv(y);
+  const flat=attrs.filter((_,j)=>!(sdx[j]>0));
+  if (flat.length) return {err:"「"+flat.join("」「")+"」在所有品牌都沒有變異，無法執行迴歸"};
+  const ZtZ=Array.from({length:K},()=>new Array(K).fill(0)), Zty=new Array(K).fill(0);
+  Z.forEach((z,n)=>{ for (let a=0;a<K;a++){ Zty[a]+=z[a]*y[n]; for (let b=0;b<K;b++) ZtZ[a][b]+=z[a]*z[b]; } });
+  const inv=matInv(ZtZ); if (!inv) return {err:"自變數完全共線，無法執行迴歸"};
+  const b=inv.map(r=>r.reduce((s,x,j)=>s+x*Zty[j],0));
+  const e=Z.map((z,n)=>y[n]-z.reduce((s,x,j)=>s+x*b[j],0));
+  const my=mean(y), sse=e.reduce((s,x)=>s+x*x,0), sst=y.reduce((s,x)=>s+(x-my)*(x-my),0), R2=1-sse/sst;
+  const s2=sse/(N-K), seO=inv.map((r,j)=>Math.sqrt(r[j]*s2));
+  // 叢集穩健標準誤（CR1；以受訪者為叢集；Cameron & Miller, 2015, 式 10–12）
+  const ug={}; Z.forEach((z,n)=>{ const g=cl[n], u=ug[g]||(ug[g]=new Array(K).fill(0)); for (let a=0;a<K;a++) u[a]+=z[a]*e[n]; });
+  const Bm=Array.from({length:K},()=>new Array(K).fill(0)); let G=0;
+  Object.values(ug).forEach(u=>{ G++; for (let a=0;a<K;a++) for (let c=0;c<K;c++) Bm[a][c]+=u[a]*u[c]; });
+  const cc=G/(G-1)*(N-1)/(N-K);
+  const IB=inv.map(r=>Bm[0].map((_,c)=>r.reduce((s,x,k)=>s+x*Bm[k][c],0)));
+  const seC=inv.map((_,j)=>Math.sqrt(cc*IB[j].reduce((s,x,k)=>s+x*inv[k][j],0)));
+  const B=attrs.map((_,j)=>b[1+j]), beta=B.map((x,j)=>x*sdx[j]/sdy);
+  const t=B.map((x,j)=>x/seC[1+j]), p=t.map(v=>tP(v,G-1));
+  // VIF：在含品牌虛擬變數的完整模型中計算
+  const P2=Z.map(z=>z.slice(1)), Q=P2[0].length, pm=P2[0].map((_,j)=>mean(P2.map(r=>r[j]))), ps=P2[0].map((_,j)=>sdv(P2.map(r=>r[j])));
+  const Rc=Array.from({length:Q},(_,a)=>Array.from({length:Q},(_,c)=>P2.reduce((s,r)=>s+(r[a]-pm[a])*(r[c]-pm[c]),0)/((N-1)*ps[a]*ps[c])));
+  const Ri=matInv(Rc), vif=attrs.map((_,j)=>Ri?Ri[j][j]:NaN);
+  // 相對權重（Johnson, 2000）：先扣除各品牌平均（組內轉換），只分配特質解釋的 R²
+  const yw=y.slice(), Xw=X.map(x=>x.slice());
+  bc.forEach((_,i)=>{ const ix=br.map((v,n)=>v===i?n:-1).filter(n=>n>=0); if (!ix.length) return;
+    const my2=mean(ix.map(n=>y[n])); ix.forEach(n=>yw[n]-=my2);
+    for (let j=0;j<M;j++){ const mx=mean(ix.map(n=>X[n][j])); ix.forEach(n=>Xw[n][j]-=mx); } });
+  const sw=attrs.map((_,j)=>Math.sqrt(Xw.reduce((s,x)=>s+x[j]*x[j],0))), syw=Math.sqrt(yw.reduce((s,x)=>s+x*x,0));
+  let rw=null, R2w=null;
+  if (sw.every(x=>x>0)&&syw>0){
+    const Rxx=attrs.map((_,a)=>attrs.map((_,c)=>Xw.reduce((s,x)=>s+x[a]*x[c],0)/(sw[a]*sw[c]))), rxy=attrs.map((_,j)=>Xw.reduce((s,x,n)=>s+x[j]*yw[n],0)/(sw[j]*syw));
+    const E=eigSym(Rxx);
+    if (E.val.every(v=>v>1e-10)){
+      const L=attrs.map((_,a)=>attrs.map((_,c)=>E.vec.reduce((s,v,k)=>s+v[a]*v[c]*Math.sqrt(E.val[k]),0)));
+      const Li=attrs.map((_,a)=>attrs.map((_,c)=>E.vec.reduce((s,v,k)=>s+v[a]*v[c]/Math.sqrt(E.val[k]),0)));
+      const bs=Li.map(r=>r.reduce((s,x,j)=>s+x*rxy[j],0));
+      rw=attrs.map((_,j)=>L[j].reduce((s,x,k)=>s+x*x*bs[k]*bs[k],0));
+      R2w=rw.reduce((s,x)=>s+x,0);
+    }
+  }
+  // 隱性理想點：β 為負的特質不納入（Hair et al., 2013）；只取方向，與自陳（全體）理想點離原點等距
+  const dir=[0,1].map(k=>attrs.reduce((s,_,j)=>s+(beta[j]>0?beta[j]*R.V[j][k]:0),0));
+  const dl=Math.hypot(dir[0],dir[1]), il=Math.hypot(R.I[0],R.I[1]);
+  const Ib=dl>0&&il>0?[dir[0]/dl*il,dir[1]/dl*il]:null;
+  const ang=Ib?Math.acos(Math.max(-1,Math.min(1,(Ib[0]*R.I[0]+Ib[1]*R.I[1])/(il*il))))*180/Math.PI:null;
+  // 自陳 vs 隱性：以中位數劃分高低
+  const med=a=>{ const s=a.slice().sort((x,z)=>x-z), m=s.length; return m%2?s[(m-1)/2]:(s[m/2-1]+s[m/2])/2; };
+  const mP=med(R.P), mB=med(beta);
+  const rank=a=>a.map(v=>1+a.filter(z=>z>v).length);
+  const flag=attrs.map((_,j)=>R.P[j]>mP&&beta[j]<mB?"自陳高、隱性低":R.P[j]<mP&&beta[j]>mB?"自陳低、隱性高":"");
+  return {N,G,K,R2,R2w,B,seO:B.map((_,j)=>seO[1+j]),seC:B.map((_,j)=>seC[1+j]),beta,t,p,vif,rw,alpha,Ib,ang,mP,mB,rP:rank(R.P),rB:rank(beta),flag,ref:R.names[0],dist:R.F.map(f=>Ib?Math.hypot(f[0]-Ib[0],f[1]-Ib[1]):null)};
+}
+function impOrder(){ const im=S.R.imp; return S.R.attrs.map((_,j)=>j).sort((a,b)=>im.beta[b]-im.beta[a]); }
+const sgnDec=(x,d)=>(x<0?"−":"")+Math.abs(x).toFixed(d).replace(/^0(?=\.)/,"");
+function alphaRange(im){ const a=im.alpha.filter(x=>x!=null); if (!a.length) return "—"; const lo=Math.min(...a), hi=Math.max(...a); return lo===hi?fa(lo):fa(lo)+"–"+fa(hi); }
+function impTabNo(){ return S.R.seg?4:3; }
+function t4HTML(word){
+  const R=S.R, im=R.imp, {td,th,open}=cellFns(word);
+  let h=open+'<thead><tr>'+th("定位基礎")+th("<i>B</i>")+th("<i>SE</i><br>（OLS）")+th("<i>SE</i><br>（叢集穩健）")+th("β")+th("<i>t</i>")+th("<i>p</i>")+th("VIF")+(im.rw?th("相對權重")+th("占組內 <i>R</i>²"):"")+'</tr></thead><tbody>';
+  impOrder().forEach(j=>{ const sig=im.p[j]<.05;
+    h+='<tr>'+td(esc(R.attrs[j]),"left")+td(sgnDec(im.B[j],3))+td(sgnDec(im.seO[j],3))+td(sgnDec(im.seC[j],3))+td(sgnDec(im.beta[j],3))+td(sgnDec(im.t[j],2))+td(sig?"<b>"+fp(im.p[j])+"</b>":fp(im.p[j]))+td(im.vif[j].toFixed(2))+(im.rw?td(sgnDec(im.rw[j],3))+td(pct1(im.rw[j]/im.R2w)):"")+'</tr>'; });
+  return h+'</tbody></table>';
+}
+function t4Note(){ const R=S.R, im=R.imp;
+  return "註：資料堆疊為「受訪者 × 品牌」，n = "+im.N+" 列（"+im.G+" 位受訪者 × "+R.bc.length+" 個品牌）。依變數為品牌忠誠度（滿意度、再購可能性、推薦可能性三題平均；各品牌 Cronbach's α = "+alphaRange(im)+"），自變數為該品牌的特質聯想（0／1）；模型另含品牌虛擬變數（參照組："+R.names[0]+"），R² = "+fa(im.R2)+"。t 與 p 以叢集穩健標準誤計算（以受訪者為叢集，CR1），df = "+(im.G-1)+"；粗體 p 值表示 p < .05。VIF 在含品牌虛擬變數的模型中計算。"+(im.rw?"相對權重（Johnson, 2000）先排除各品牌平均差異後計算，合計等於組內 R² = "+fa(im.R2w)+"；相對權重差距小時不宜解讀為重要性確有差別。":"")+"依 β 由大到小排列。"; }
+function t5HTML(word){
+  const R=S.R, im=R.imp, {td,th,open}=cellFns(word);
+  let h=open+'<thead><tr>'+th("定位基礎")+th("自陳偏好<br>勾選率")+th("排名")+th("隱性重要性<br>β")+th("排名")+th("比較")+'</tr></thead><tbody>';
+  R.order.forEach(j=>{ h+='<tr>'+td(esc(R.attrs[j]),"left")+td(pct(R.P[j]))+td(im.rP[j])+td(sgnDec(im.beta[j],3)+(im.beta[j]<0?"†":""))+td(im.rB[j])+td(esc(im.flag[j]))+'</tr>'; });
+  return h+'</tbody></table>';
+}
+function t5Note(){ const im=S.R.imp; return "註：依自陳偏好勾選率由高到低排列。「自陳高、隱性低」表示自陳偏好勾選率高於中位數（"+pct(im.mP)+"）而 β 低於中位數（"+sgnDec(im.mB,3)+"）；「自陳低、隱性高」則相反。† 表示 β 為負，不納入隱性理想點的投影。"; }
+function renderImp(){
+  if (!S.R) return;
+  const R=S.R, cols=R.bc.map(loyCols), ok=cols.every(x=>x);
+  $("imp-cols").innerHTML=ok
+    ?'<p class="hint small">已自動對應各品牌的忠誠度三題：'+R.bc.map((c,i)=>esc(R.names[i])+"（"+[cols[i].sat,cols[i].rep,cols[i].rec].map(ci=>esc(S.headers[ci])).join("、")+"）").join("；")+'。</p>'
+    :'<p class="notice warn">找不到'+R.bc.filter((_,i)=>!cols[i]).map(c=>"「"+esc(S.names[c])+"」").join("")+'的忠誠度三題（欄名須為品牌代碼加上滿意、再購、推薦，例如 B1滿意度、B1再購率、B1推薦率），因此無法執行隱性重要性分析。</p>';
+  $("btn-imp-run").disabled=!ok; $("btn-imp-run").hidden=!!R.imp; $("btn-imp-off").hidden=!R.imp; $("imp-btns").hidden=!R.imp;
+  const im=R.imp;
+  if (!im){ $("imp-out").innerHTML=""; return; }
+  const n=impTabNo(), top=impOrder()[0];
+  let h='<div class="stats"><div class="stat"><b>'+fa(im.R2)+'</b><span>R²（含品牌虛擬變數）</span></div>'+(im.rw?'<div class="stat"><b>'+fa(im.R2w)+'</b><span>組內 R²（特質解釋）</span></div>':'')+'<div class="stat"><b>'+im.N+'</b><span>堆疊列數（'+im.G+' 位受訪者）</span></div><div class="stat"><b>'+alphaRange(im)+'</b><span>各品牌忠誠度 Cronbach\'s α</span></div></div>';
+  const low=im.alpha.map((a,i)=>a!=null&&a<.70?R.names[i]:null).filter(x=>x);
+  if (low.length) h+='<p class="notice warn">'+low.map(esc).join("、")+' 的忠誠度三題 Cronbach\'s α 低於 .70（Hair et al., 2013），三題平均的信度不足，解讀時請保守。</p>';
+  h+='<p class="fa-cap">表'+n+'　品牌忠誠度對品牌特質聯想的迴歸結果</p><div class="table-scroll">'+t4HTML(false)+'</div><p class="hint small">'+esc(t4Note())+'</p>';
+  h+='<p class="fa-cap">表'+(n+1)+'　自陳偏好與隱性重要性的比較</p><div class="table-scroll">'+t5HTML(false)+'</div><p class="hint small">'+esc(t5Note())+'</p>';
+  h+='<p class="hint small">知覺圖（圖1）已加畫隱性理想點（紫色 ☆），以 β 為正的特質依 β 加權投影，只取方向，與自陳理想點離原點等距，兩點以虛線相連；兩者方向相差約 '+Math.round(im.ang)+'°。β 最高的特質為「'+esc(R.attrs[top])+'」。</p>';
+  $("imp-out").innerHTML=h;
+}
+$("btn-imp-run").addEventListener("click",()=>{ S.imp=true; compute(); if (S.R&&S.R.imp) toast("已完成隱性重要性分析，知覺圖與報告指令已更新"); });
+$("btn-imp-off").addEventListener("click",()=>{ S.imp=false; compute(); toast("已取消隱性重要性，圖與報告指令恢復原樣"); });
+$("btn-copy-t4").addEventListener("click",()=>{ const n=impTabNo(); copyHTML('<p style="'+P_STYLE+'">表'+n+'　品牌忠誠度對品牌特質聯想的迴歸結果</p>'+t4HTML(true)+'<p style="'+P_STYLE+'">'+esc(t4Note())+'</p>',"表"+n); });
+$("btn-copy-t5").addEventListener("click",()=>{ const n=impTabNo()+1; copyHTML('<p style="'+P_STYLE+'">表'+n+'　自陳偏好與隱性重要性的比較</p>'+t5HTML(true)+'<p style="'+P_STYLE+'">'+esc(t5Note())+'</p>',"表"+n); });
+
 /* ---------- 知覺圖 ---------- */
 function textW(s,fs){ let w=0; for (const ch of String(s)) w+=/[\x00-\x7f]/.test(ch)?fs*0.58:fs; return w; }
 function mapSVG(){
   const R=S.R;
   const maxF=Math.max(...R.F.map(f=>Math.hypot(f[0],f[1])),1e-9), maxV=Math.max(...R.V.map(v=>Math.hypot(v[0],v[1])),1e-9);
   const c=maxF/maxV;
-  const pts=R.F.concat(R.V.map(v=>[v[0]*c,v[1]*c]),R.ideals.map(o=>o.xy),[[0,0]]);
+  const Ib=R.imp&&R.imp.Ib;
+  const pts=R.F.concat(R.V.map(v=>[v[0]*c,v[1]*c]),R.ideals.map(o=>o.xy),[[0,0]],Ib?[Ib]:[]);
   let x0=Math.min(...pts.map(p=>p[0])), x1=Math.max(...pts.map(p=>p[0])), y0=Math.min(...pts.map(p=>p[1])), y1=Math.max(...pts.map(p=>p[1]));
   const pad=0.08*Math.max(x1-x0,y1-y0); x0-=pad; x1+=pad; y0-=pad; y1+=pad;
-  const k=Math.min(600/(x1-x0),560/(y1-y0)), ML=120, MT=96, PB=96;
+  const k=Math.min(600/(x1-x0),560/(y1-y0)), ML=120, MT=96, PB=Ib?112:96;
   const W=Math.round((x1-x0)*k+2*ML), Hh=Math.round((y1-y0)*k+MT+PB);
   const cx=ML-x0*k, cy=MT+y1*k, X=x=>cx+x*k, Y=y=>cy-y*k;
   const px0=ML-10, px1=W-ML+10, py0=MT-10, py1=MT+(y1-y0)*k+10;
@@ -554,9 +711,10 @@ function mapSVG(){
   let defs='<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4472C4"/></marker></defs>';
   let arrows=""; R.attrs.forEach((a,j)=>{ const sw=0.8+4.2*R.P[j]/pmax; arrows+='<line x1="'+cx+'" y1="'+cy+'" x2="'+tips[j][0].toFixed(1)+'" y2="'+tips[j][1].toFixed(1)+'" stroke="#4472C4" stroke-width="'+sw.toFixed(2)+'" marker-end="url(#ah)"/>'; });
   // 標籤配置
-  const obst=R.F.map((f,i)=>({x:X(f[0]),y:Y(f[1]),r:rad[i]+4})).concat(R.ideals.map(o=>({x:X(o.xy[0]),y:Y(o.xy[1]),r:20})),[{x:cx,y:py0-10,r:30},{x:cx-36,y:py0-10,r:16},{x:cx+36,y:py0-10,r:16},{x:px1-40,y:cy+14,r:28}]);
+  const obst=R.F.map((f,i)=>({x:X(f[0]),y:Y(f[1]),r:rad[i]+4})).concat(R.ideals.map(o=>({x:X(o.xy[0]),y:Y(o.xy[1]),r:20})),[{x:cx,y:py0-10,r:30},{x:cx-36,y:py0-10,r:16},{x:cx+36,y:py0-10,r:16},{x:px1-40,y:cy+14,r:28}],Ib?[{x:X(Ib[0]),y:Y(Ib[1]),r:20}]:[]);
   const labs=R.attrs.map((a,j)=>{ const dx=tips[j][0]-cx, dy=tips[j][1]-cy, L=Math.hypot(dx,dy)||1, ux=dx/L, uy=dy/L, w=Math.max(textW(a,12.5),textW("00%",11))+6, h=32; const d=Math.max(L,90)+Math.abs(ux)*w/2+Math.abs(uy)*h/2+4; return {x:cx+ux*d,y:cy+uy*d,w,h,ax:tips[j][0],ay:tips[j][1],t:a,p:R.P[j]}; });
-  R.ideals.forEach(o=>{ const t=R.ideals.length>1?o.name:"理想點", x=X(o.xy[0]), y=Y(o.xy[1]); labs.push({x, y:y+(o.main?30:26), w:textW(t,12.5)+6, h:16, ax:x, ay:y, t, ideal:true, col:o.main?"#c00000":"#c55a11"}); });
+  R.ideals.forEach(o=>{ const t=R.ideals.length>1?o.name:(Ib?"自陳理想點":"理想點"), x=X(o.xy[0]), y=Y(o.xy[1]); labs.push({x, y:y+(o.main?30:26), w:textW(t,12.5)+6, h:16, ax:x, ay:y, t, ideal:true, col:o.main?"#c00000":"#c55a11"}); });
+  if (Ib){ const t="隱性理想點", x=X(Ib[0]), y=Y(Ib[1]); labs.push({x, y:y+30, w:textW(t,12.5)+6, h:16, ax:x, ay:y, t, ideal:true, col:"#7030a0"}); }
   for (let it=0;it<400;it++){
     let moved=false;
     for (let a=0;a<labs.length;a++){
@@ -588,14 +746,16 @@ function mapSVG(){
   g+=arrows+bt;
   // 理想點
   const star=(x,y,ro,ri)=>{ let p=""; for (let t=0;t<10;t++){ const rr=t%2?ri:ro, an=-Math.PI/2+t*Math.PI/5; p+=(x+rr*Math.cos(an)).toFixed(1)+","+(y+rr*Math.sin(an)).toFixed(1)+" "; } return p; };
+  if (Ib){ const m=R.ideals[0].xy; g+='<line x1="'+X(m[0]).toFixed(1)+'" y1="'+Y(m[1]).toFixed(1)+'" x2="'+X(Ib[0]).toFixed(1)+'" y2="'+Y(Ib[1]).toFixed(1)+'" stroke="#7030a0" stroke-width="1.5" stroke-dasharray="5 4"/>'; g+='<polygon points="'+star(X(Ib[0]),Y(Ib[1]),17,7.5)+'" fill="#fff" stroke="#7030a0" stroke-width="2"/>'; }
   R.ideals.forEach(o=>{ const x=X(o.xy[0]), y=Y(o.xy[1]), main=o.main, col=main?"#c00000":"#c55a11";
     g+='<polygon points="'+star(x,y,main?17:13,main?7.5:5.5)+'" fill="#fff" stroke="'+col+'" stroke-width="2"/>';
   });
   labs.forEach(A=>{ g+='<g class="map-label" data-k="'+esc(A.key)+'">'; if (A.ideal){ g+='<text x="'+A.x.toFixed(1)+'" y="'+(A.y+4.5).toFixed(1)+'" font-size="12.5" font-weight="700" fill="'+A.col+'" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3">'+esc(A.t)+'</text></g>'; return; } g+='<text x="'+A.x.toFixed(1)+'" y="'+(A.y-2).toFixed(1)+'" font-size="12.5" fill="#1f3c74" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3">'+esc(A.t)+'</text><text x="'+A.x.toFixed(1)+'" y="'+(A.y+12).toFixed(1)+'" font-size="11" fill="#4f6aa0" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3">'+pct(A.p)+'</text></g>'; });
   // 圖例
-  const ly=Hh-38;
+  const ly=Hh-(Ib?54:38);
   g+='<text x="'+(W/2)+'" y="'+ly+'" font-size="11.5" fill="#555" text-anchor="middle">'+(R.share?"○ 品牌：圓面積與最近一次消費比例成正比　":"○ 品牌　")+"→ 特質：箭頭粗細依偏好勾選率，特質名稱下方為偏好勾選率　☆ 理想點"+'</text>';
   g+='<text x="'+(W/2)+'" y="'+(ly+17)+'" font-size="11.5" fill="#555" text-anchor="middle">特質箭頭的長度已等比例調整，以便與品牌位置對照；方向不受影響</text>';
+  if (Ib) g+='<text x="'+(W/2)+'" y="'+(ly+34)+'" font-size="11.5" fill="#555" text-anchor="middle">隱性理想點（紫色 ☆）依迴歸 β 的方向投影，與自陳理想點離原點等距，兩者只比較方向</text>';
   return '<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+Hh+'" viewBox="0 0 '+W+' '+Hh+'" font-family="\'Noto Sans TC\',\'PingFang TC\',\'Microsoft JhengHei\',sans-serif">'+defs+g+'</svg>';
 }
 function renderMap(){ $("map-out").innerHTML=mapSVG(); }
@@ -665,6 +825,15 @@ $("btn-xlsx").addEventListener("click",()=>{
   const ld=[["定位基礎","第一軸負荷量","第二軸負荷量","二維解釋比例"]].concat(R.order.map(j=>[R.attrs[j],r4(R.V[j][0]),r4(R.V[j][1]),r4(R.fit[j])]));
   ld.push([]); ld.push(["解釋變異量",r4(R.ve[0]),r4(R.ve[1])]);
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(ld),"特質負荷量");
+  if (R.imp){ const im=R.imp;
+    const t4=[["定位基礎","B","SE（OLS）","SE（叢集穩健）","β","t","p","VIF","相對權重","占組內R²"]].concat(impOrder().map(j=>[R.attrs[j],r4(im.B[j]),r4(im.seO[j]),r4(im.seC[j]),r4(im.beta[j]),r4(im.t[j]),r4(im.p[j]),r4(im.vif[j]),im.rw?r4(im.rw[j]):"",im.rw?r4(im.rw[j]/im.R2w):""]));
+    t4.push([]); t4.push(["R²",r4(im.R2)]); t4.push(["組內R²",im.R2w==null?"":r4(im.R2w)]); t4.push(["堆疊列數",im.N]); t4.push(["受訪者（叢集）數",im.G]); t4.push(["品牌虛擬變數參照組",im.ref]);
+    t4.push([]); t4.push(["品牌","忠誠度 Cronbach's α"]); R.names.forEach((nm,i)=>t4.push([nm,im.alpha[i]==null?"":r4(im.alpha[i])]));
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(t4),"隱性重要性迴歸");
+    const t5=[["定位基礎","自陳偏好勾選率","排名","β","排名","比較"]].concat(R.order.map(j=>[R.attrs[j],r4(R.P[j]),im.rP[j],r4(im.beta[j]),im.rB[j],im.flag[j]]));
+    if (im.Ib){ t5.push([]); t5.push(["隱性理想點座標（百分點）",r4(im.Ib[0]*100),r4(im.Ib[1]*100)]); t5.push(["與自陳理想點方向差（度）",r4(im.ang)]); }
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(t5),"自陳vs隱性");
+  }
   XLSX.writeFile(wb,"知覺定位分析_"+(S.file.replace(/\.[^.]+$/,"")||"結果")+".xlsx");
 });
 
@@ -673,16 +842,16 @@ function promptText(){
   const R=S.R; if (!R) return "";
   const tg=$("in-target").value.trim()||"本產品";
   const focal=$("sel-focal").value, fi=focal?R.bc.indexOf(focal):-1;
-  const sg=R.seg, L=[];
+  const sg=R.seg, im=R.imp, L=[], tn=sg?3:2, NUM=["（一）","（二）","（三）","（四）","（五）"], sNo=(sg?3:2)+(im?1:0);
   L.push("請依下列資料，以繁體中文撰寫行銷研究報告中「知覺定位分析」一節。");
   L.push("");
   L.push("【寫作規範】");
   L.push("1. 採嚴謹的學術書面語，以論述性段落撰寫；用「變數」，不用「變項」。");
-  L.push("2. 本節依序包含：開頭段落、（一）評分表分析、"+(sg?"（二）市場區隔的偏好差異、（三）知覺圖分析、（四）品牌定位策略":"（二）知覺圖分析、（三）品牌定位策略")+"。各小節標題照抄，不另加編號。");
-  L.push("3. 表格與圖片只寫插入位置標記，獨立成行：〔插入表1〕"+(sg?"、〔插入表2〕":"")+"、〔插入圖1〕、〔插入表"+(sg?3:2)+"〕。標記前一段須先在文中引述（例如「如表1所示」）。圖1 的圖稱寫在〔插入圖1〕的下一行：「圖1　"+tg+"品牌知覺定位圖」。");
+  L.push("2. 本節依序包含：開頭段落、（一）評分表分析、"+(sg?"（二）市場區隔的偏好差異、（三）知覺圖分析、":"（二）知覺圖分析、")+(im?NUM[sNo-1]+"隱性重要性、":"")+NUM[sNo]+"品牌定位策略。各小節標題照抄，不另加編號。");
+  L.push("3. 表格與圖片只寫插入位置標記，獨立成行：〔插入表1〕"+(sg?"、〔插入表2〕":"")+"、〔插入圖1〕、〔插入表"+(sg?3:2)+"〕"+(im?"、〔插入表"+(tn+1)+"〕、〔插入表"+(tn+2)+"〕":"")+"。標記前一段須先在文中引述（例如「如表1所示」）。圖1 的圖稱寫在〔插入圖1〕的下一行：「圖1　"+tg+"品牌知覺定位圖」。");
   L.push("4. 正文不重複表格中的數值細節，只引述關鍵數字（例如勾選率、距離）以支持論點。");
   L.push("5. 座標軸沒有名稱，不要替第一軸、第二軸命名；以特質箭頭的方向說明品牌位置。");
-  L.push("6. 方法說明以開頭段落的固定文字為準，其他段落不再說明運算細節。");
+  L.push("6. 方法說明以開頭段落的固定文字為準，其他段落不再說明運算細節"+(im?"，但"+NUM[sNo-1]+"隱性重要性開頭的固定方法說明除外":"")+"。");
   L.push("");
   L.push("【各段寫法】");
   L.push("開頭段落：照抄下列文字，不要改寫：");
@@ -690,7 +859,8 @@ function promptText(){
   L.push("（一）評分表分析：引述表1。先說明理想點勾選率最高的幾項特質，代表"+tg+"消費者重視的定位基礎；再逐項說明這些重要特質由哪些品牌表現最好（以表中粗斜體為依據，粗斜體代表排除品牌規模與特質普及程度後仍明顯較高）。若某項特質偏好勾選率高、但各品牌的勾選率相近，指出它是同質點（POP），不足以區分品牌。");
   if (sg) L.push("（二）市場區隔的偏好差異：引述表2，第一句寫「本研究令顯著水準 α = "+fa(sg.alpha)+"」。說明多少項特質達顯著、哪些區隔在哪些特質上較高或較低（依 ▲▽），並依結果說明"+(R.useSeg?"各區隔偏好不同，因此知覺圖分別畫出各區隔的理想點":"各區隔的偏好大致相同，因此知覺圖只畫全體的理想點")+"。區隔名稱照抄。");
   L.push((sg?"（三）":"（二）")+"知覺圖分析：引述圖1 與表"+(sg?3:2)+"。說明讀圖方式（品牌愈靠近某特質箭頭的方向，愈具有該特質；箭頭愈粗，偏好勾選率愈高；"+(R.share?"圓面積代表最近一次消費比例；":"")+"品牌與理想點的距離愈近，愈符合消費者的偏好）。接著說明品牌的競爭結構：哪些品牌位置相近而直接競爭、哪些品牌占有獨特位置，以及各品牌與理想點的距離。"+(R.share?"並比較品牌位置與消費比例：靠近理想點卻消費比例偏低，或定位鮮明卻遠離理想點的品牌。":""));
-  L.push((sg?"（四）":"（三）")+"品牌定位策略："+(fi>=0?"只針對本研究品牌「"+R.names[fi]+"」撰寫，以「"+R.names[fi]+"：〔策略主軸〕」為小標，說明其差異化點（POD）、與理想點的距離與移動方向，以及需要補強的同質點（POP）與具體行銷作法。":"依品牌逐一撰寫，每個品牌以「品牌名稱：〔策略主軸〕」為小標，各寫一段：說明其差異化點（POD）、與理想點的距離與應移動的方向，以及需要補強的同質點（POP）與具體行銷作法。")+"策略須以表1、圖1 的結果為依據，不要加入資料沒有支持的品牌特徵。");
+  if (im) L.push(NUM[sNo-1]+"隱性重要性：開頭照抄下列方法說明，不要改寫：「為檢驗消費者自陳的偏好是否反映其品牌忠誠，本研究另以各品牌的品牌忠誠度（滿意度、再購可能性與推薦可能性三題平均）為依變數、該品牌的特質聯想（0／1）為自變數，將資料堆疊為『受訪者 × 品牌』進行迴歸分析（Wilcox, 2003），並加入品牌虛擬變數以控制品牌間的整體差異。隱性重要性以標準化迴歸係數 β 表示；由於同一受訪者評估多個品牌，標準誤採以受訪者為叢集的叢集穩健標準誤（Cameron & Miller, 2015）。另以相對權重（Johnson, 2000）對照，相對權重先排除各品牌的平均差異後，分配特質所解釋的 R²。β 為負的特質不納入隱性理想點的投影（Hair et al., 2013）；隱性理想點只表示偏好的方向（Carroll, 1972），因此與自陳理想點離原點等距。」接著引述表"+(tn+1)+"：說明哪些特質對品牌忠誠度的 β 最高且達顯著，以及相對權重是否支持相同的排序（相對權重差距小的特質，不要說成重要性確有差別）。再引述表"+(tn+2)+"：比較自陳偏好與隱性重要性，指出「自陳高、隱性低」與「自陳低、隱性高」的特質及其行銷意涵。最後回到圖1，說明隱性理想點與自陳理想點的方向差異（只比較方向，不比較與原點或品牌的距離），以及哪些品牌位在較接近隱性理想點的方向。並註明：未曾喝過該品牌的受訪者也納入分析，其再購可能性較接近購買意願。");
+  L.push(NUM[sNo]+"品牌定位策略："+(fi>=0?"只針對本研究品牌「"+R.names[fi]+"」撰寫，以「"+R.names[fi]+"：〔策略主軸〕」為小標，說明其差異化點（POD）、與理想點的距離與移動方向，以及需要補強的同質點（POP）與具體行銷作法。":"依品牌逐一撰寫，每個品牌以「品牌名稱：〔策略主軸〕」為小標，各寫一段：說明其差異化點（POD）、與理想點的距離與應移動的方向，以及需要補強的同質點（POP）與具體行銷作法。")+"策略須以表1、圖1 的結果為依據，不要加入資料沒有支持的品牌特徵。"+(im?"說明移動方向時，同時參考自陳理想點與隱性理想點的方向，並引用表"+(tn+2)+"的比較結果。":""));
   L.push("");
   L.push("【資料】");
   L.push("研究標的："+tg+"；有效樣本 n = "+R.N+"；品牌："+R.names.join("、")+"。");
@@ -717,11 +887,27 @@ function promptText(){
   t3Rows().forEach(i=>L.push([R.names[i],...(R.share?[pct1(R.share[i])]:[]),f1(R.F[i][0]*100),f1(R.F[i][1]*100),...R.dist[i].map(d=>f1(d*100))].join("｜")));
   R.ideals.forEach(o=>L.push(o.name+"理想點｜"+(R.share?"｜":"")+f1(o.xy[0]*100)+"｜"+f1(o.xy[1]*100)));
   if (R.share) L.push("最近一次消費「以上皆非」占 "+pct1(R.shareOther)+"。");
+  if (im){
+    L.push("");
+    L.push("表"+(tn+1)+"　品牌忠誠度對品牌特質聯想的迴歸結果（依 β 由大到小）");
+    L.push(["定位基礎","B","SE（OLS）","SE（叢集穩健）","β","t","p","VIF",...(im.rw?["相對權重","占組內R²"]:[])].join("｜"));
+    impOrder().forEach(j=>L.push([R.attrs[j],sgnDec(im.B[j],3),sgnDec(im.seO[j],3),sgnDec(im.seC[j],3),sgnDec(im.beta[j],3),sgnDec(im.t[j],2),fp(im.p[j])+(im.p[j]<.05?"（顯著）":""),im.vif[j].toFixed(2),...(im.rw?[sgnDec(im.rw[j],3),pct1(im.rw[j]/im.R2w)]:[])].join("｜")));
+    L.push(t4Note());
+    L.push("");
+    L.push("表"+(tn+2)+"　自陳偏好與隱性重要性的比較（依自陳偏好勾選率由高到低）");
+    L.push(["定位基礎","自陳偏好勾選率","排名","β","排名","比較"].join("｜"));
+    R.order.forEach(j=>L.push([R.attrs[j],pct(R.P[j]),im.rP[j],sgnDec(im.beta[j],3)+(im.beta[j]<0?"†":""),im.rB[j],im.flag[j]||"—"].join("｜")));
+    L.push(t5Note());
+    if (im.Ib) L.push("隱性理想點座標（百分點）：第一軸 "+f1(im.Ib[0]*100)+"、第二軸 "+f1(im.Ib[1]*100)+"；與自陳理想點的方向相差約 "+Math.round(im.ang)+"°。不納入投影的特質（β 為負）："+(R.attrs.filter((_,j)=>im.beta[j]<=0).join("、")||"無")+"。");
+  }
   L.push("");
   L.push("參考文獻（文末列出實際引用者，APA 第 7 版）：");
   L.push("Barwise, T. P., & Ehrenberg, A. S. C. (1985). Consumer beliefs and brand usage. Journal of the Market Research Society, 27(2), 81–93.");
+  if (im){ L.push("Cameron, A. C., & Miller, D. L. (2015). A practitioner's guide to cluster-robust inference. Journal of Human Resources, 50(2), 317–372."); L.push("Carroll, J. D. (1972). Individual differences and multidimensional scaling. In R. N. Shepard, A. K. Romney, & S. B. Nerlove (Eds.), Multidimensional scaling: Theory and applications in the behavioral sciences (Vol. 1, pp. 105–155). Seminar Press."); }
   L.push("Greenacre, M. (2007). Correspondence analysis in practice (2nd ed.). Chapman & Hall/CRC.");
+  if (im){ L.push("Hair, J. F., Black, W. C., Babin, B. J., & Anderson, R. E. (2013). Multivariate data analysis (7th ed.). Pearson."); L.push("Johnson, J. W. (2000). A heuristic method for estimating the relative weight of predictor variables in multiple regression. Multivariate Behavioral Research, 35(1), 1–19. https://doi.org/10.1207/S15327906MBR3501_1"); }
   L.push("Romaniuk, J., & Sharp, B. (2000). Using known patterns in image data to determine brand positioning. International Journal of Market Research, 42(2), 219–230.");
+  if (im) L.push("Wilcox, R. T. (2003). Methods for producing perceptual maps from data (Technical Note M-0665). Darden Business Publishing, University of Virginia.");
   return L.join("\n");
 }
 function renderPrompt(){ const t=promptText(); $("prompt-out").textContent=t; $("prompt-len").textContent=t?"約 "+t.length+" 字":""; }
