@@ -630,7 +630,7 @@ function computeImp(){
       R2w=rw.reduce((s,x)=>s+x,0);
     }
   }
-  // 隱性理想點：β 為負的特質不納入（Hair et al., 2013）；只取方向，與自陳（全體）理想點離原點等距
+  // 隱性理想點：β 為負的特質不納入（Hair et al., 2014）；只取方向，與自陳（全體）理想點離原點等距
   const dir=[0,1].map(k=>attrs.reduce((s,_,j)=>s+(beta[j]>0?beta[j]*R.V[j][k]:0),0));
   const dl=Math.hypot(dir[0],dir[1]), il=Math.hypot(R.I[0],R.I[1]);
   const Ib=dl>0&&il>0?[dir[0]/dl*il,dir[1]/dl*il]:null;
@@ -674,7 +674,7 @@ function renderImp(){
   const n=impTabNo(), top=impOrder()[0];
   let h='<div class="stats"><div class="stat"><b>'+fa(im.R2)+'</b><span>R²（含品牌虛擬變數）</span></div>'+(im.rw?'<div class="stat"><b>'+fa(im.R2w)+'</b><span>組內 R²（特質解釋）</span></div>':'')+'<div class="stat"><b>'+im.N+'</b><span>堆疊列數（'+im.G+' 位受訪者）</span></div><div class="stat"><b>'+alphaRange(im)+'</b><span>各品牌忠誠度 Cronbach\'s α</span></div></div>';
   const low=im.alpha.map((a,i)=>a!=null&&a<.70?R.names[i]:null).filter(x=>x);
-  if (low.length) h+='<p class="notice warn">'+low.map(esc).join("、")+' 的忠誠度三題 Cronbach\'s α 低於 .70（Hair et al., 2013），三題平均的信度不足，解讀時請保守。</p>';
+  if (low.length) h+='<p class="notice warn">'+low.map(esc).join("、")+' 的忠誠度三題 Cronbach\'s α 低於 .70（Hair et al., 2014），三題平均的信度不足，解讀時請保守。</p>';
   h+='<p class="fa-cap">表'+n+'　品牌忠誠度對品牌特質聯想的迴歸結果</p><div class="table-scroll">'+t4HTML(false)+'</div><p class="hint small">'+esc(t4Note())+'</p>';
   h+='<p class="fa-cap">表'+(n+1)+'　自陳偏好與隱性重要性的比較</p><div class="table-scroll">'+t5HTML(false)+'</div><p class="hint small">'+esc(t5Note())+'</p>';
   h+='<p class="hint small">知覺圖（圖1）已加畫隱性理想點（紫色 ☆），以 β 為正的特質依 β 加權投影，只取方向，與自陳理想點離原點等距，兩點以虛線相連；兩者方向相差約 '+Math.round(im.ang)+'°。β 最高的特質為「'+esc(R.attrs[top])+'」。</p>';
@@ -859,7 +859,7 @@ function promptText(){
   L.push("（一）評分表分析：引述表1。先說明理想點勾選率最高的幾項特質，代表"+tg+"消費者重視的定位基礎；再逐項說明這些重要特質由哪些品牌表現最好（以表中粗斜體為依據，粗斜體代表排除品牌規模與特質普及程度後仍明顯較高）。若某項特質偏好勾選率高、但各品牌的勾選率相近，指出它是同質點（POP），不足以區分品牌。");
   if (sg) L.push("（二）市場區隔的偏好差異：引述表2，第一句寫「本研究令顯著水準 α = "+fa(sg.alpha)+"」。說明多少項特質達顯著、哪些區隔在哪些特質上較高或較低（依 ▲▽），並依結果說明"+(R.useSeg?"各區隔偏好不同，因此知覺圖分別畫出各區隔的理想點":"各區隔的偏好大致相同，因此知覺圖只畫全體的理想點")+"。區隔名稱照抄。");
   L.push((sg?"（三）":"（二）")+"知覺圖分析：引述圖1 與表"+(sg?3:2)+"。說明讀圖方式（品牌愈靠近某特質箭頭的方向，愈具有該特質；箭頭愈粗，偏好勾選率愈高；"+(R.share?"圓面積代表最近一次消費比例；":"")+"品牌與理想點的距離愈近，愈符合消費者的偏好）。接著說明品牌的競爭結構：哪些品牌位置相近而直接競爭、哪些品牌占有獨特位置，以及各品牌與理想點的距離。"+(R.share?"並比較品牌位置與消費比例：靠近理想點卻消費比例偏低，或定位鮮明卻遠離理想點的品牌。":""));
-  if (im) L.push(NUM[sNo-1]+"隱性重要性：開頭照抄下列方法說明，不要改寫：「為檢驗消費者自陳的偏好是否反映其品牌忠誠，本研究另以各品牌的品牌忠誠度（滿意度、再購可能性與推薦可能性三題平均）為依變數、該品牌的特質聯想（0／1）為自變數，將資料堆疊為『受訪者 × 品牌』進行迴歸分析（Wilcox, 2003），並加入品牌虛擬變數以控制品牌間的整體差異。隱性重要性以標準化迴歸係數 β 表示；由於同一受訪者評估多個品牌，標準誤採以受訪者為叢集的叢集穩健標準誤（Cameron & Miller, 2015）。另以相對權重（Johnson, 2000）對照，相對權重先排除各品牌的平均差異後，分配特質所解釋的 R²。β 為負的特質不納入隱性理想點的投影（Hair et al., 2013）；隱性理想點只表示偏好的方向（Carroll, 1972），因此與自陳理想點離原點等距。」接著引述表"+(tn+1)+"：說明哪些特質對品牌忠誠度的 β 最高且達顯著，以及相對權重是否支持相同的排序（相對權重差距小的特質，不要說成重要性確有差別）。再引述表"+(tn+2)+"：比較自陳偏好與隱性重要性，指出「自陳高、隱性低」與「自陳低、隱性高」的特質及其行銷意涵。最後回到圖1，說明隱性理想點與自陳理想點的方向差異（只比較方向，不比較與原點或品牌的距離），以及哪些品牌位在較接近隱性理想點的方向。並註明：未曾喝過該品牌的受訪者也納入分析，其再購可能性較接近購買意願。");
+  if (im) L.push(NUM[sNo-1]+"隱性重要性：開頭照抄下列方法說明，不要改寫：「為檢驗消費者自陳的偏好是否反映其品牌忠誠，本研究另以各品牌的品牌忠誠度（滿意度、再購可能性與推薦可能性三題平均）為依變數、該品牌的特質聯想（0／1）為自變數，將資料堆疊為『受訪者 × 品牌』進行迴歸分析（Wilcox, 2003），並加入品牌虛擬變數以控制品牌間的整體差異。隱性重要性以標準化迴歸係數 β 表示；由於同一受訪者評估多個品牌，標準誤採以受訪者為叢集的叢集穩健標準誤（Cameron & Miller, 2015）。另以相對權重（Johnson, 2000）對照，相對權重先排除各品牌的平均差異後，分配特質所解釋的 R²。β 為負的特質不納入隱性理想點的投影（Hair et al., 2014）；隱性理想點只表示偏好的方向（Carroll, 1972），因此與自陳理想點離原點等距。」接著引述表"+(tn+1)+"：說明哪些特質對品牌忠誠度的 β 最高且達顯著，以及相對權重是否支持相同的排序（相對權重差距小的特質，不要說成重要性確有差別）。再引述表"+(tn+2)+"：比較自陳偏好與隱性重要性，指出「自陳高、隱性低」與「自陳低、隱性高」的特質及其行銷意涵。最後回到圖1，說明隱性理想點與自陳理想點的方向差異（只比較方向，不比較與原點或品牌的距離），以及哪些品牌位在較接近隱性理想點的方向。並註明：未曾喝過該品牌的受訪者也納入分析，其再購可能性較接近購買意願。");
   L.push(NUM[sNo]+"品牌定位策略："+(fi>=0?"只針對本研究品牌「"+R.names[fi]+"」撰寫，以「"+R.names[fi]+"：〔策略主軸〕」為小標，說明其差異化點（POD）、與理想點的距離與移動方向，以及需要補強的同質點（POP）與具體行銷作法。":"依品牌逐一撰寫，每個品牌以「品牌名稱：〔策略主軸〕」為小標，各寫一段：說明其差異化點（POD）、與理想點的距離與應移動的方向，以及需要補強的同質點（POP）與具體行銷作法。")+"策略須以表1、圖1 的結果為依據，不要加入資料沒有支持的品牌特徵。"+(im?"說明移動方向時，同時參考自陳理想點與隱性理想點的方向，並引用表"+(tn+2)+"的比較結果。":""));
   L.push("");
   L.push("【資料】");
@@ -905,7 +905,7 @@ function promptText(){
   L.push("Barwise, T. P., & Ehrenberg, A. S. C. (1985). Consumer beliefs and brand usage. Journal of the Market Research Society, 27(2), 81–93.");
   if (im){ L.push("Cameron, A. C., & Miller, D. L. (2015). A practitioner's guide to cluster-robust inference. Journal of Human Resources, 50(2), 317–372."); L.push("Carroll, J. D. (1972). Individual differences and multidimensional scaling. In R. N. Shepard, A. K. Romney, & S. B. Nerlove (Eds.), Multidimensional scaling: Theory and applications in the behavioral sciences (Vol. 1, pp. 105–155). Seminar Press."); }
   L.push("Greenacre, M. (2007). Correspondence analysis in practice (2nd ed.). Chapman & Hall/CRC.");
-  if (im){ L.push("Hair, J. F., Black, W. C., Babin, B. J., & Anderson, R. E. (2013). Multivariate data analysis (7th ed.). Pearson."); L.push("Johnson, J. W. (2000). A heuristic method for estimating the relative weight of predictor variables in multiple regression. Multivariate Behavioral Research, 35(1), 1–19. https://doi.org/10.1207/S15327906MBR3501_1"); }
+  if (im){ L.push("Hair, J. F., Jr., Black, W. C., Babin, B. J., & Anderson, R. E. (2014). Multivariate data analysis (7th ed., Pearson new international ed.). Pearson."); L.push("Johnson, J. W. (2000). A heuristic method for estimating the relative weight of predictor variables in multiple regression. Multivariate Behavioral Research, 35(1), 1–19. https://doi.org/10.1207/S15327906MBR3501_1"); }
   L.push("Romaniuk, J., & Sharp, B. (2000). Using known patterns in image data to determine brand positioning. International Journal of Market Research, 42(2), 219–230.");
   if (im) L.push("Wilcox, R. T. (2003). Methods for producing perceptual maps from data (Technical Note M-0665). Darden Business Publishing, University of Virginia.");
   return L.join("\n");
