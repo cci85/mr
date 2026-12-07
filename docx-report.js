@@ -182,12 +182,25 @@
   }
 
   /* ---------- 段落 ---------- */
+  // AI 回覆的 Markdown 斜體「*文字*」→ Word 斜體（例：APA 參考文獻的期刊名、卷號、書名），星號不留在報告中
+  // 開頭星號前不可緊接英數字、後面不可是空白；結尾星號前不可是空白，以免把「.32*」這類顯著性星號當成斜體
+  function richRuns(text, f) {
+    const re = /(^|[^0-9A-Za-z*])\*(?=[^\s*])([^*\n]*?[^\s*])\*(?!\*)/g;
+    let out = "", last = 0, m;
+    while ((m = re.exec(text))) {
+      const s = m.index + m[1].length;
+      if (s > last) out += run(text.slice(last, s), f);
+      out += run(m[2], Object.assign({}, f, { i: true }));
+      last = re.lastIndex;
+    }
+    return out + (last < text.length ? run(text.slice(last), f) : "");
+  }
   function para(text, o) {
     o = o || {};
     return '<w:p><w:pPr>' + (o.keepNext ? '<w:keepNext/>' : '')
       + '<w:spacing w:before="' + (o.before || 0) + '" w:after="' + (o.after || 0) + '" w:line="' + (o.line || 360) + '" w:lineRule="auto"/>'
       + (o.indent ? '<w:ind w:firstLineChars="200" w:firstLine="480"/>' : o.side ? '<w:ind w:left="' + o.side + '" w:right="' + o.side + '"/>' : '')
-      + '<w:jc w:val="' + (o.jc || "both") + '"/></w:pPr>' + (text ? run(text, { b: o.b, sz: o.sz }) : '') + '</w:p>';
+      + '<w:jc w:val="' + (o.jc || "both") + '"/></w:pPr>' + (text ? richRuns(text, { b: o.b, sz: o.sz }) : '') + '</w:p>';
   }
   // 圖：寬度依 PNG 的顯示尺寸（px，96 dpi），超過版心時等比縮小
   const EMU = 9525, MAXW = PAGE_W * 635;
