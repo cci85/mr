@@ -195,7 +195,7 @@ footer{margin-top:28px;color:var(--ink-faint);font-size:13px}
   <!-- 4 樣本結構表 -->
   <section class="panel" id="sec-table" aria-labelledby="h4s" hidden>
     <h2 id="h4s"><span class="step">4</span>樣本結構表與整體市場消費輪廓圖</h2>
-    <p class="hint">表1 列出單選題與是非題，依「人口統計變數」「消費行為」分組；類別預設依次數由高到低排列，選項以數字開頭時依數字排序，「飲用頻率」這類有自然順序的題目可用 ↑ ↓ 調整。每個複選題組各畫一張直條圖（圖1 起），依比例由高到低排列，比例以有效樣本數為分母；選項少時選項文字橫寫，選項多時斜寫；圖片不含圖稱，圖稱由報告寫在插入位置下方。</p>
+    <p class="hint">表1 列出單選題與是非題，依「人口統計變數」「消費行為」分組；類別預設依次數由高到低排列，選項以數字開頭時依數字排序，「飲用頻率」這類有自然順序的題目可用 ↑ ↓ 調整。每個複選題組各畫一張直條圖（圖1 起），依比例由高到低排列，比例以有效樣本數為分母（整題沒有回答的人不列入）。表1 與各圖的下方可以展開完整的次數分配表，以及平均數、標準差與兩種分母的比例；選項少時選項文字橫寫，選項多時斜寫；圖片不含圖稱，圖稱由報告寫在插入位置下方。</p>
     <div id="tables-out"></div>
     <div class="row">
       <button type="button" id="btn-xlsx">下載 Excel（全部表格）</button>
@@ -283,6 +283,8 @@ function parseCodebook(aoa){
 /* ---------- 變數分類 ---------- */
 function numOf(v){ if (v===""||v==null) return null; const x=Number(v); return isFinite(x)?x:null; }
 function prefixOf(n){ const m=/^([A-Za-z]+)(?=\d|_)/.exec(n); return m?m[1]:null; }
+/* 複選題欄名「代碼_選項」的代碼取底線前的全部文字（B1_省油 的代碼是 B1，不是 B） */
+function codeOf(n){ const m=/^([A-Za-z][A-Za-z0-9]*)_/.exec(n); return m?m[1]:prefixOf(n); }
 function buildVars(){
   const V=[], mcMap=new Map(); let lastOther=-1;
   S.headers.forEach((h,ci)=>{
@@ -301,10 +303,10 @@ function buildVars(){
     if (type==="數值／量表"){ lastOther=Math.max(lastOther,ci); return; } /* 量表題留給因素分析，不列入 */
     if (type==="複選題選項"||type==="0／1 欄") lastOther=Math.max(lastOther,ci);
     if (type==="複選題選項"||type==="0／1 欄"){
-      const key=(m&&m.q&&type==="複選題選項")?"mc:"+m.q:"mc:"+(prefixOf(h)||"__bin");
-      if (!mcMap.has(key)){ const pf=prefixOf(h); const g={key,kind:"mc",cols:[],excl:[],title:String((pf&&S.groups[pf])||(m&&m.q)||(pf?"代碼 "+pf:"其他 0／1 欄")).replace(/[（(]\s*可?複選\s*[)）]/g,"").trim(),q:m?m.q:"",order:ci}; mcMap.set(key,g); V.push(g); }
+      const key=(m&&m.q&&type==="複選題選項")?"mc:"+m.q:"mc:"+(codeOf(h)||"__bin");
+      if (!mcMap.has(key)){ const pf=codeOf(h); const g={key,kind:"mc",cols:[],excl:[],title:String((pf&&S.groups[pf])||(m&&m.q)||(pf?"代碼 "+pf:"其他 0／1 欄")).replace(/[（(]\s*可?複選\s*[)）]/g,"").trim(),q:m?m.q:"",order:ci}; mcMap.set(key,g); V.push(g); }
       const lab=(m&&(m.short||m.opt))||optLabel(h);
-      if (isNoneOpt(lab)||isNoneOpt(m&&m.opt)) { if (!mcMap.get(key).excl.includes(lab)) mcMap.get(key).excl.push(lab); } else mcMap.get(key).cols.push({ci,label:lab});
+      if (isNoneOpt(lab)||isNoneOpt(m&&m.opt)) { const g=mcMap.get(key); if (!g.excl.includes(lab)) g.excl.push(lab); (g.exclCi=g.exclCi||[]).push(ci); } else mcMap.get(key).cols.push({ci,label:lab});
       return;
     }
     if (type==="是非題") V.push({key:"yn:"+h,kind:"yn",ci,title,q:m?m.q:"",order:ci,hide});
@@ -352,9 +354,13 @@ function compute(v){
     return {n,miss,rows:keys.map(k=>({label:k,f:cnt.get(k),p:n?cnt.get(k)/n:0}))};
   }
   if (v.kind==="mc"){
-    const rows=v.cols.map(c=>{ let f=0; S.rows.forEach(r=>{ const t=String(r[c.ci]==null?"":r[c.ci]).trim(); if (t==="1"||/^(是|有|yes|y)$/i.test(t)) f++; }); return {label:c.label,f,p:N?f/N:0}; });
+    /* 整題空白的人是沒有回答，不列入分母 */
+    const has=(r,ci)=>String(r[ci]==null?"":r[ci]).trim()!=="";
+    const ans=S.rows.filter(r=>v.cols.some(c=>has(r,c.ci))||(v.exclCi||[]).some(ci=>has(r,ci))), n=ans.length;
+    const rows=v.cols.map(c=>{ let f=0; ans.forEach(r=>{ const t=String(r[c.ci]==null?"":r[c.ci]).trim(); if (t==="1"||/^(是|有|yes|y)$/i.test(t)) f++; }); const p=n?f/n:0; return {label:c.label,f,p,sd:n>1?Math.sqrt(n*p*(1-p)/(n-1)):null}; });
+    const total=rows.reduce((a,o)=>a+o.f,0); rows.forEach(o=>{ o.pt=total?o.f/total:0; });
     rows.sort((a,b)=>b.f-a.f);
-    return {n:N,rows};
+    return {n,miss:N-n,total,rows};
   }
   const xs=S.rows.map(r=>numOf(r[v.ci])).filter(x=>x!==null), n=xs.length;
   const m=n?xs.reduce((a,b)=>a+b,0)/n:null, sd=n>1?Math.sqrt(xs.reduce((a,b)=>a+(b-m)*(b-m),0)/(n-1)):null;
@@ -370,12 +376,17 @@ function fmtPeriod(t){
   return a[0]+" 年 "+a[1]+" 月 "+a[2]+" 日至"+(b[0]!==a[0]?b[0]+" 年 ":"")+" "+b[1]+" 月 "+b[2]+" 日";
 }
 function joinZh(a){ return a.length<=1?(a[0]||""):a.slice(0,-1).join("、")+"與"+a[a.length-1]; }
+function lineTxt(){ /* 直線作答刪除 */
+  const n=Number(sv("直線作答刪除筆數"))||0; if (!n) return "";
+  const m=[...String(sv("直線作答刪除筆數",1)||"").matchAll(/（(\d+) 題）全部填同一個數字/g)].map(z=>z[1]);
+  return (m.length===1?m[0]+" 題量表題":"同一組量表題")+"全部填同一個數字者 "+n+" 份";
+}
 function screenTxt(){
   const note=String(sv("篩選刪除筆數",1)||"").trim(); if (!note) return "";
   return note.split("；").map(p=>{ const m=/排除(.+?)：\s*(\d+)\s*筆/.exec(p); return m?"篩選題回答"+m[1]+"者 "+m[2]+" 份":""; }).filter(Boolean).join("、");
 }
 function collectText(){
-  const nValid=S.rows.length, N0=Number(sv("原始回覆筆數"))||null, removed=Number(sv("篩選刪除筆數"))||0;
+  const nValid=S.rows.length, N0=Number(sv("原始回覆筆數"))||null, removed=Number(sv("篩選刪除筆數"))||0, line=lineTxt();
   const sim=S.summ["模擬資料筆數"]?Number(sv("模擬資料筆數")):0, simNote=String(sv("模擬資料筆數",1)||"");
   const real=(simNote.match(/真實資料\s*(\d+)/)||[])[1], simKeep=(simNote.match(/有效樣本中模擬資料\s*(\d+)/)||[])[1];
   const ch=[...S.chan].concat(($("in-chan-other").value||"").trim()?[$("in-chan-other").value.trim()]:[]);
@@ -392,7 +403,7 @@ function collectText(){
   if (N0){
     s2+="共回收 "+N0+" 份問卷"+(sim&&real?"（含實際回收問卷 "+real+" 份與課堂練習用模擬資料 "+sim+" 份）":"");
     const st=screenTxt();
-    s2+=removed?"；排除"+(st||"不符資格者 "+removed+" 份")+"後，有效問卷為 "+nValid+" 份，有效回收率為 "+pct1(nValid/N0)+"。":"，皆為有效問卷，有效回收率為 100.0%。";
+    s2+=removed||line?"；排除"+[removed?(st||"不符資格者 "+removed+" 份"):"",line].filter(Boolean).join("，以及 ")+"後，有效問卷為 "+nValid+" 份，有效回收率為 "+pct1(nValid/N0)+"。":"，皆為有效問卷，有效回收率為 100.0%。";
   } else s2+="有效問卷共 "+nValid+" 份。";
   parts.push(s2);
   if (sim&&simKeep!=null) parts.push("有效問卷中，模擬資料 "+simKeep+" 份，僅供課堂練習使用，不得作為研究結果。");
@@ -450,7 +461,38 @@ function mcHTML(x,word){
   const th=t=>word?'<th style="'+W_STYLE("text-align:center;font-weight:normal;")+'">'+t+'</th>':'<th>'+t+'</th>';
   return '<table'+(word?' style="border-collapse:collapse;border:1px solid #000;"':' class="fa1"')+'><thead><tr>'+th("選項")+th(x.v.yn?"回答「是」人數":"勾選人數")+th(x.v.yn?"比例":"勾選率")+'</tr></thead><tbody>'+x.r.rows.map(o=>'<tr>'+td(esc(o.label),"left")+td(String(o.f))+td(pct1(o.p))+'</tr>').join("")+'</tbody></table>';
 }
-function mcNote(x){ return "註：有效樣本 n = "+S.rows.length+"；數值為"+(x&&x.v.yn?"回答「是」的人數":"勾選人數")+"除以有效樣本數的百分比，依由高到低排列，各選項合計可能超過 100%。"+exclNote(x&&x.v); }
+function mcNote(x){ return "註："+(x&&x.r.miss?"作答人數 n = "+x.r.n+"（"+x.r.miss+" 人沒有回答）":"有效樣本 n = "+S.rows.length)+"；數值為"+(x&&x.v.yn?"回答「是」的人數":"勾選人數")+"除以"+(x&&x.r.miss?"作答人數":"有效樣本數")+"的百分比，依由高到低排列，各選項合計可能超過 100%。"+exclNote(x&&x.v); }
+/* 複選題的詳細數字：0／1 變數的平均數與標準差，以及兩種分母 */
+function f3(x){ return x==null||!isFinite(x)?"—":x.toFixed(3).replace(/^0(?=\.)/,""); }
+function mcDetailRows(x){
+  const r=x.r, d=[["選項",x.v.yn?"回答「是」人數":"勾選人數",x.v.yn?"回答「是」的比例（以人數為分母）":"勾選率（以人數為分母）","0／1 平均數","標準差","以次數為分母"]];
+  r.rows.forEach(o=>d.push([o.label,String(o.f),pct1(o.p),f3(o.p),f3(o.sd),pct1(o.pt)]));
+  d.push(["合計",String(r.total),pct1(r.n?r.total/r.n:0),"","",r.total?"100.0%":"—"]);
+  return d;
+}
+function mcDetailNote(x){
+  const r=x.r;
+  return "註：以人數為分母時，分母是 "+r.n+" 人"+(r.miss?"（"+r.miss+" 人沒有回答，不列入）":"")+"，合計可能超過 100%"+(r.n?"，表示平均每人選 "+(r.total/r.n).toFixed(2)+" 項":"")+"；以次數為分母時，分母是 "+r.total+" 次。平均數就是"+(x.v.yn?"回答「是」的比例":"勾選率")+"，標準差的分母是 n − 1。各列四捨五入後相加，可能和合計略有差異。"+exclNote(x.v);
+}
+function tblHTML(d,word){
+  const td=(t,al)=>word?'<td style="'+W_STYLE("text-align:"+al+";")+'">'+t+'</td>':'<td class="'+(al==="left"?"l":"c")+'">'+t+'</td>';
+  const th=t=>word?'<th style="'+W_STYLE("text-align:center;font-weight:normal;")+'">'+t+'</th>':'<th>'+t+'</th>';
+  return '<table'+(word?' style="border-collapse:collapse;border:1px solid #000;"':' class="fa1"')+'><thead><tr>'+d[0].map(th).join("")+'</tr></thead><tbody>'+d.slice(1).map(r=>'<tr>'+r.map((c,i)=>td(esc(c),i?"center":"left")).join("")+'</tr>').join("")+'</tbody></table>';
+}
+/* 完整的次數分配表：百分比以全部有效樣本為分母，有效百分比與累積百分比以有回答的人為分母 */
+function freqModel(){ return tableModel().filter(x=>x.v.kind!=="num"&&x.v.kind!=="mc"); }
+function isOrdered(x){ return !!S.order[x.v.key]||(x.r.rows.length>0&&x.r.rows.every(o=>lead(o.label)!=null)); }
+function freqRows(x){
+  const N=S.rows.length, r=x.r, ord=isOrdered(x), d=[["類別","人數","百分比","有效百分比","累積百分比"]]; let cum=0;
+  r.rows.forEach(o=>{ cum+=o.f; d.push([o.label,String(o.f),pct1(N?o.f/N:0),pct1(o.p),ord?pct1(r.n?cum/r.n:0):"—"]); });
+  if (r.miss) d.push(["沒有回答",String(r.miss),pct1(r.miss/N),"不計","不計"]);
+  d.push(["合計",String(N),"100.0%",r.n?"100.0%":"—",""]);
+  return d;
+}
+function freqNote(x){
+  const o=isOrdered(x);
+  return "註：百分比的分母是全部有效樣本 "+S.rows.length+" 人；有效百分比"+(o?"與累積百分比":"")+"的分母是有回答的 "+x.r.n+" 人。"+(o?"累積百分比先把人數相加再計算。":"類別沒有順序，所以不列累積百分比。")+"各列四捨五入後相加，可能和 100% 略有差異。";
+}
 const W_STYLE=(extra)=>"font-family:'Times New Roman','新細明體',serif;font-size:12pt;color:#000;padding:2pt 6pt;vertical-align:middle;border:1px solid #000;"+(extra||"");
 function t1HTML(word){
   const M=tableModel();
@@ -488,11 +530,17 @@ function renderAll(){
   $("collect-out").innerHTML='<div class="notice ok">'+esc(collectText())+'</div>';
   let th="";
   if (tableModel().length) th+='<h3>'+esc(t1Cap())+'</h3><div class="table-scroll">'+t1HTML(false)+'</div><p class="hint small">'+esc(t1Note())+'</p><div class="row"><button type="button" class="primary" data-copy="t1">複製表1（貼到 Word）</button></div>';
-  mcModel().forEach(x=>{ th+='<h3>'+esc(mcCap(x))+'</h3><div class="table-scroll chartbox">'+mcSVG(x)+'</div><p class="hint small">'+esc(mcNote(x))+'</p><div class="row"><button type="button" data-img="'+x.no+'">複製圖'+x.no+'（貼到 Word）</button></div>'; });
+  const FQ=freqModel(), opened=new Set([...$("tables-out").querySelectorAll("details[open]")].map(d=>d.dataset.k));
+  const det=(k,t,body)=>'<details data-k="'+esc(k)+'"'+(opened.has(k)?" open":"")+'><summary>'+t+'</summary>'+body+'</details>';
+  if (FQ.length) th+=det("freq","檢視完整的次數分配表（百分比、有效百分比、累積百分比）",'<p class="hint small">有順序的題目，類別要以數字開頭，或在表1 用 ↑ ↓ 排好順序，才會列出累積百分比。</p>'+FQ.map((x,i)=>'<h3>'+esc(x.v.title)+'</h3><div class="table-scroll">'+tblHTML(freqRows(x),false)+'</div><p class="hint small">'+esc(freqNote(x))+'</p><div class="row"><button type="button" data-fq="'+i+'">複製「'+esc(x.v.title)+'」次數分配表（貼到 Word）</button></div>').join(""));
+  mcModel().forEach(x=>{ th+='<h3>'+esc(mcCap(x))+'</h3><div class="table-scroll chartbox">'+mcSVG(x)+'</div><p class="hint small">'+esc(mcNote(x))+'</p><div class="row"><button type="button" data-img="'+x.no+'">複製圖'+x.no+'（貼到 Word）</button></div>'+det(x.v.key,"檢視詳細數字（平均數、標準差與兩種分母）",'<div class="table-scroll">'+tblHTML(mcDetailRows(x),false)+'</div><p class="hint small">'+esc(mcDetailNote(x))+'</p><div class="row"><button type="button" data-md="'+x.no+'">複製詳細數字（貼到 Word）</button></div>'); });
   $("tables-out").innerHTML=th||'<p class="hint">請在步驟 3 至少勾選一個變數。</p>';
   $("tables-out").querySelectorAll("[data-copy]").forEach(b=>b.addEventListener("click",()=>{ const fs="font-family:'Times New Roman','新細明體',serif;", k=b.dataset.copy;
     if (k==="t1") copyHTML('<p style="'+fs+'font-size:12pt;">'+t1Cap()+'</p>'+t1HTML(true)+'<p style="'+fs+'font-size:10pt;">'+t1Note()+'</p>',"表1");
     else { const x=mcModel().find(z=>"mc"+z.no===k); copyHTML('<p style="'+fs+'font-size:12pt;">'+esc(mcCap(x))+'</p>'+mcHTML(x,true)+'<p style="'+fs+'font-size:10pt;">'+mcNote(x)+'</p>',"表"+x.no); } }));
+  const cp=(cap,d,note)=>{ const fs="font-family:'Times New Roman','新細明體',serif;"; copyHTML('<p style="'+fs+'font-size:12pt;">'+esc(cap)+'</p>'+tblHTML(d,true)+'<p style="'+fs+'font-size:10pt;">'+esc(note)+'</p>',"「"+cap+"」"); };
+  $("tables-out").querySelectorAll("[data-fq]").forEach(b=>b.addEventListener("click",()=>{ const x=freqModel()[+b.dataset.fq]; cp(x.v.title+"之次數分配",freqRows(x),freqNote(x)); }));
+  $("tables-out").querySelectorAll("[data-md]").forEach(b=>b.addEventListener("click",()=>{ const x=mcModel().find(z=>String(z.no)===b.dataset.md); cp(x.v.title+"之勾選情形",mcDetailRows(x),mcDetailNote(x)); }));
   $("tables-out").querySelectorAll("[data-img]").forEach(b=>b.addEventListener("click",()=>{
     const x=mcModel().find(z=>String(z.no)===b.dataset.img);
     svgToPng(mcSVG(x),async blob=>{
@@ -521,7 +569,7 @@ function promptText(){
   L.push("");
   L.push("二、寫作規則");
   L.push("- 採正式學術報告文體，以繁體中文撰寫，以完整段落呈現（節標題除外），不使用條列；用詞一律使用「變數」，不得使用「變項」。");
-  L.push("- 百分比取小數點後一位；複選題的勾選率以有效樣本數為分母，第一次提到時說明各選項合計可能超過 100%。");
+  L.push("- 百分比取小數點後一位；複選題的勾選率以有效樣本數為分母（有註明沒有回答人數的題組，以作答人數為分母），第一次提到時說明各選項合計可能超過 100%。");
   L.push("- 只描述樣本，不推論母體，也不評論樣本是否具有代表性。");
   L.push("- 表1"+(MC.length?"與圖1"+(MC.length>1?"至圖"+MC.length:""):"")+" 由分析工具產生，不需輸出表格或繪圖，只需在內文引用。");
   L.push("- 不得編造【分析結果】中沒有的數值、變數或類別。");
@@ -552,7 +600,7 @@ function promptText(){
   }
   MC.forEach(x=>{
     L.push("");
-    L.push(mcCap(x)+(x.v.q&&x.v.q!==x.v.title?"（原題目：「"+x.v.q+"」）":"")+"（人數，百分比；依百分比由高到低）"+(x.v.excl&&x.v.excl.length?"；「"+x.v.excl.join("」「")+"」選項不列入分析，不需描述":"")+"：");
+    L.push(mcCap(x)+(x.v.q&&x.v.q!==x.v.title?"（原題目：「"+x.v.q+"」）":"")+"（人數，百分比；依百分比由高到低"+(x.r.miss?"；作答 "+x.r.n+" 人，沒有回答 "+x.r.miss+" 人，百分比以作答人數為分母":"")+"）"+(x.v.excl&&x.v.excl.length?"；「"+x.v.excl.join("」「")+"」選項不列入分析，不需描述":"")+"：");
     L.push(x.r.rows.map(o=>o.label+" "+o.f+" 人（"+pct1(o.p)+"）").join("、"));
   });
   return L.join("\n");
@@ -578,11 +626,15 @@ $("btn-xlsx").addEventListener("click",()=>{
     a1.push([]); a1.push([t1Note()]);
     const w1=XLSX.utils.aoa_to_sheet(a1); w1["!cols"]=[{wch:22},{wch:26},{wch:8},{wch:8}]; XLSX.utils.book_append_sheet(wb,w1,"表1");
   }
+  if (freqModel().length){
+    const a=[]; freqModel().forEach(x=>{ a.push([x.v.title]); freqRows(x).forEach((q,i)=>a.push(i?q.map((c,j)=>j===1?Number(c):c):q)); a.push([freqNote(x)]); a.push([]); });
+    const w=XLSX.utils.aoa_to_sheet(a); w["!cols"]=[{wch:26},{wch:8},{wch:10},{wch:12},{wch:12}]; XLSX.utils.book_append_sheet(wb,w,"次數分配");
+  }
   mcModel().forEach(x=>{
-    const a=[[mcCap(x)],["選項","勾選人數","勾選率（%）"]].concat(x.r.rows.map(o=>[o.label,o.f,Math.round(o.p*1000)/10])); a.push([]); a.push([mcNote(x)]);
-    const w=XLSX.utils.aoa_to_sheet(a); w["!cols"]=[{wch:24},{wch:10},{wch:12}]; XLSX.utils.book_append_sheet(wb,w,"圖"+x.no+"資料");
+    const rd=(v,k)=>v==null?"":Math.round(v*k)/k, a=[[mcCap(x)],["選項","勾選人數","勾選率（%）","0／1 平均數","標準差","以次數為分母（%）"]].concat(x.r.rows.map(o=>[o.label,o.f,rd(o.p*100,10),rd(o.p,1000),rd(o.sd,1000),rd(o.pt*100,10)])); a.push(["合計",x.r.total,x.r.n?rd(x.r.total/x.r.n*100,10):"","","",x.r.total?100:""]); a.push([]); a.push([mcDetailNote(x)]);
+    const w=XLSX.utils.aoa_to_sheet(a); w["!cols"]=[{wch:24},{wch:10},{wch:12},{wch:12},{wch:10},{wch:18}]; XLSX.utils.book_append_sheet(wb,w,"圖"+x.no+"資料");
   });
-  const a2=[["樣本概況"],[collectText()],[],["項目","內容"],["資料蒐集期間",$("in-period").value],["發放方式",S.mode],["發放管道",[...S.chan].concat(($("in-chan-other").value||"").trim()?[$("in-chan-other").value.trim()]:[]).join("、")],["抽樣方法",[...S.samp].join("、")],["原始回覆筆數",sv("原始回覆筆數")],["篩選刪除筆數",sv("篩選刪除筆數"),sv("篩選刪除筆數",1)],["有效樣本數",S.rows.length]];
+  const a2=[["樣本概況"],[collectText()],[],["項目","內容"],["資料蒐集期間",$("in-period").value],["發放方式",S.mode],["發放管道",[...S.chan].concat(($("in-chan-other").value||"").trim()?[$("in-chan-other").value.trim()]:[]).join("、")],["抽樣方法",[...S.samp].join("、")],["原始回覆筆數",sv("原始回覆筆數")],["篩選刪除筆數",sv("篩選刪除筆數"),sv("篩選刪除筆數",1)],["直線作答刪除筆數",sv("直線作答刪除筆數"),sv("直線作答刪除筆數",1)],["有效樣本數",S.rows.length]];
   if (S.summ["模擬資料筆數"]) a2.push(["模擬資料筆數",sv("模擬資料筆數"),sv("模擬資料筆數",1)]);
   const w2=XLSX.utils.aoa_to_sheet(a2); w2["!cols"]=[{wch:16},{wch:60},{wch:40}]; XLSX.utils.book_append_sheet(wb,w2,"樣本概況");
   XLSX.writeFile(wb,"樣本結構分析_"+S.file.replace(/\.(xlsx|csv)$/i,"")+".xlsx");

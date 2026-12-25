@@ -631,7 +631,7 @@
   <header class="hero">
     <p class="eyebrow">問卷資料 · 欄位整理 · 複選題 0／1</p>
     <h1>問卷資料整理器</h1>
-    <p class="lede">上傳 Google 表單回覆，依原題目順序整理成可直接分析的資料檔：刪除篩選題排除的受訪者與個人資料，複選題拆成 0／1 欄，單選題保留縮減後的文字，量表題保留數值，並以前綴與簡稱重新命名所有欄位。整理後的檔案可直接上傳至「複選題組分析產生器」與「複選題卡方檢定器」。</p>
+    <p class="lede">上傳 Google 表單回覆，依原題目順序整理成可直接分析的資料檔：刪除篩選題排除的受訪者與個人資料，檢查直線作答，複選題拆成 0／1 欄，單選題保留縮減後的文字，量表題保留數值，並以前綴與簡稱重新命名所有欄位。整理後的檔案可直接上傳至「複選題組分析產生器」與「複選題卡方檢定器」。</p>
   </header>
 
   <nav class="prog" id="prog" aria-label="整理步驟">
@@ -682,8 +682,9 @@
         <p class="hint">工具已依內容自動判斷每一欄的類型。需要先確認的欄位列在最上面，其他欄位依類型收合，點一下即可展開檢查與修改。篩選題請勾選要排除的答案，回答這些答案的受訪者會被刪除；複選題請貼上表單中的原始選項（每行一個），選項文字含逗號也能正確辨識。</p>
       </div>
     </div>
-    <div class="notice notice-tip">類型說明：id 改為 1、2、3⋯⋯的序號；個人資料與「移除」不會出現在下載檔；篩選題於刪除受訪者後移除；單選題保留文字（可縮減）；是非題編碼為是＝1、否＝0；數值／量表保留數字；複選題拆成每個選項一欄 0／1；文字保留原文。</div>
+    <div class="notice notice-tip">類型說明：id 是受訪者在原始檔的順序（1、2、3⋯⋯），刪除受訪者後不會重新編號，可以對回原始檔；個人資料與「移除」不會出現在下載檔；篩選題於刪除受訪者後移除；單選題保留文字（可縮減）；是非題編碼為是＝1、否＝0；數值／量表保留數字；複選題拆成每個選項一欄 0／1，整題沒有回答的人留成空白，不會記成 0；文字保留原文。</div>
     <div id="screen-summary"></div>
+    <div id="straight-box"></div>
     <div id="type-list"></div>
   </section>
 
@@ -1149,7 +1150,7 @@
   });
 
   const TYPES = [
-    ['id', 'id（改為序號）'],
+    ['id', 'id（原始順序編號）'],
     ['personal', '個人資料（移除）'],
     ['screen', '篩選題'],
     ['single', '單選題（保留文字）'],
@@ -1281,7 +1282,8 @@
     const unmatched = new Map();
     for (let r = 0; r < N; r++){
       const t = cellOf(r, c.header);
-      if (!t) continue;
+      /* 整題沒有回答：留成空白，不記成 0 */
+      if (!t){ mo.options.forEach(o => { vecs[o][r] = ''; }); continue; }
       if (mo.mode === 'list'){
         const m = matchCell(t, sorted);
         m.found.forEach(o => { vecs[o][r] = 1; });
@@ -1297,13 +1299,57 @@
     const rules = state.cols.filter(c => typeOf(c) === 'screen').map(c => ({ c: c, ex: new Set(state.cfg[c.header].exclude || []) }));
     const keep = [];
     const dropBy = rules.map(() => 0);
+    const runs = scaleRuns(), picked = new Set((state.cfg[STRAIGHT] || {}).pick || []);
+    const straight = runs.map(g => ({ g: g, on: picked.has(g.key), rows: [] }));
+    let removedStraight = 0;
     for (let r = 0; r < N; r++){
       let drop = false;
       rules.forEach((rule, k) => { if (rule.ex.has(cellOf(r, rule.c.header))){ if (!drop) dropBy[k]++; drop = true; } });
-      if (!drop) keep.push(r);
+      if (drop) continue;
+      /* 篩選後才檢查直線作答：同一組量表題每題都有回答，而且全部是同一個數字 */
+      let line = false;
+      straight.forEach(x => { if (isStraight(r, x.g.cols)){ x.rows.push(r); if (x.on) line = true; } });
+      if (line) removedStraight++; else keep.push(r);
     }
-    return { N: N, keep: keep, removed: N - keep.length, rules: rules, dropBy: dropBy };
+    return { N: N, keep: keep, removed: N - keep.length - removedStraight, rules: rules, dropBy: dropBy, straight: straight, removedStraight: removedStraight };
   }
+  /* ---------- 直線作答 ---------- */
+  const STRAIGHT = '__straight__', STRAIGHT_MIN = 5;
+  /* 位置相連的數值／量表題視為一組，至少 5 題才檢查 */
+  function scaleRuns(){
+    const out = []; let cur = [];
+    const flush = () => { if (cur.length >= STRAIGHT_MIN) out.push({ cols: cur, key: cur[0].header + '→' + cur[cur.length - 1].header }); cur = []; };
+    state.cols.forEach(c => { if (typeOf(c) === 'num') cur.push(c); else flush(); });
+    flush();
+    return out;
+  }
+  function isStraight(r, cols){
+    const v = cellOf(r, cols[0].header);
+    return v !== '' && cols.every(c => cellOf(r, c.header) === v);
+  }
+  function runLabel(g){ return '欄' + g.cols[0].no + ' 至欄' + g.cols[g.cols.length - 1].no + '（' + g.cols.length + ' 題）'; }
+  function straightNote(s){ return s.straight.filter(x => x.on).map(x => runLabel(x.g) + '全部填同一個數字：' + x.rows.length + ' 筆').join('；'); }
+  function renderStraight(s){
+    const box = document.getElementById('straight-box');
+    if (!s.straight.length){ box.innerHTML = ''; return; }
+    const open = new Set(Array.from(box.querySelectorAll('details[open]')).map(d => d.dataset.k));
+    box.innerHTML = '<div class="tl-row"><p class="tl-h">直線作答檢查</p>' +
+      '<p class="hint">下面列出通過篩選題、但是整組量表題都填同一個數字的人。直線作答不一定是不認真，請先查看，再決定要不要刪除；標準要在看分析結果之前決定，並寫進報告。有任何一題沒有回答的人不列入。勾選後，那一組的直線作答者會從資料檔刪除。</p>' +
+      s.straight.map((x, k) => '<div class="tl-sub"><label class="pick"><input type="checkbox" id="st-' + k + '" data-k="' + escapeHtml(x.g.key) + '"' + (x.on ? ' checked' : '') + (x.rows.length || x.on ? '' : ' disabled') + '>' +
+        '<span class="pick-label">刪除 ' + runLabel(x.g) + '全部填同一個數字的人</span><span class="pick-rate">' + x.rows.length + ' 人</span></label>' +
+        '<p class="tl-meta">第一題：' + escapeHtml(x.g.cols[0].header) + '</p>' +
+        (x.rows.length ? '<details data-k="' + escapeHtml(x.g.key) + '"' + (open.has(x.g.key) ? ' open' : '') + '><summary>查看是哪些人</summary><p class="tl-meta">' +
+          x.rows.map(r => '第 ' + (r + 1) + ' 筆（全部填 ' + escapeHtml(cellOf(r, x.g.cols[0].header)) + '）').join('、') + '</p></details>' : '') + '</div>').join('') + '</div>';
+  }
+  document.getElementById('straight-box').addEventListener('change', function(e){
+    if (!e.target.dataset.k) return;
+    const cf = conf(STRAIGHT), pick = new Set(cf.pick || []);
+    if (e.target.checked) pick.add(e.target.dataset.k); else pick.delete(e.target.dataset.k);
+    cf.pick = Array.from(pick);
+    const id = e.target.id;
+    saveConfig(); renderScreenSummary(); refreshDownstream();
+    const el = document.getElementById(id); if (el) el.focus();
+  });
   /* ---------- 資料蒐集期間與模擬資料筆數（寫入欄名對照表摘要，供樣本結構分析使用） ---------- */
   function parseStampDate(v){
     const t = String(v == null ? '' : v).trim();
@@ -1395,6 +1441,8 @@
     let html = '<ul>';
     html += m.mode === 'list' ? '<li>以選項清單比對，共 ' + m.options.length + ' 個選項。</li>'
                               : '<li class="warn">未貼選項清單，以逗號切分；選項文字含半形逗號時會被切開。</li>';
+    const blankN = screening().keep.filter(r => !cellOf(r, c.header)).length;
+    if (blankN) html += '<li>有效樣本中有 ' + blankN + ' 筆整題沒有回答，各選項欄留成空白。</li>';
     if (zero.length) html += '<li>無人勾選：' + zero.map(z => '「' + escapeHtml(z) + '」').join('、') + '（仍保留為全 0 欄）。</li>';
     if (m.unmatched.length){
       const total = m.unmatched.reduce((a, b) => a + b[1], 0);
@@ -1406,12 +1454,13 @@
   function renderScreenSummary(){
     const s = screening();
     const box = document.getElementById('screen-summary');
-    if (!s.rules.length){
+    renderStraight(s);
+    if (!s.rules.length && !s.removedStraight){
       box.innerHTML = '<div class="notice notice-info">目前沒有設定篩選題，所有 ' + s.N + ' 筆回覆都會保留。</div>';
       return;
     }
-    box.innerHTML = '<div class="notice ' + (s.removed ? 'notice-ok' : 'notice-info') + '">原始回覆共 <strong>' + s.N + '</strong> 筆，依篩選題刪除 <strong>' + s.removed +
-      '</strong> 筆，有效樣本 <strong>' + s.keep.length + '</strong> 筆，有效回收率 <strong>' + (s.N ? pct1(s.keep.length / s.N) : '—') + '</strong>。</div>';
+    box.innerHTML = '<div class="notice ' + (s.removed || s.removedStraight ? 'notice-ok' : 'notice-info') + '">原始回覆共 <strong>' + s.N + '</strong> 筆，依篩選題刪除 <strong>' + s.removed +
+      '</strong> 筆' + (s.removedStraight ? '，直線作答刪除 <strong>' + s.removedStraight + '</strong> 筆' : '') + '，有效樣本 <strong>' + s.keep.length + '</strong> 筆，有效回收率 <strong>' + (s.N ? pct1(s.keep.length / s.N) : '—') + '</strong>。</div>';
   }
 
   const typeList = document.getElementById('type-list');
@@ -1733,8 +1782,9 @@
     const cols = outputColumns();
     const mcCache = {};
     cols.forEach(o => { if (o.kind === 'mc' && !mcCache[o.c.i]) mcCache[o.c.i] = matchMc(o.c); });
-    const rows = s.keep.map((r, k) => cols.map(o => {
-      if (o.kind === 'id') return k + 1;
+    const ids = originalIds(cols[0] && cols[0].kind === 'id' ? cols[0].c : cols.map(o => o.kind === 'id' ? o.c : null).find(Boolean));
+    const rows = s.keep.map(r => cols.map(o => {
+      if (o.kind === 'id') return ids ? ids[r] : r + 1;
       const t = cellOf(r, o.c.header);
       if (o.kind === 'mc') return mcCache[o.c.i].vecs[o.option][r];
       if (o.kind === 'num' || o.kind === 'bin') return numOut(t);
@@ -1744,6 +1794,12 @@
     }));
     return { s: s, cols: cols, rows: rows };
   }
+  /* 重新整理已有 id 的檔案時沿用原本的 id；否則以原始檔的順序為 id */
+  function originalIds(c){
+    if (!c || !/^id$/i.test(c.header.trim())) return null;
+    const v = state.csv.rows.map((_, r) => Number(cellOf(r, c.header) || NaN));
+    return v.every(x => Number.isInteger(x) && x > 0) && new Set(v).size === v.length ? v : null;
+  }
   function renderOutput(){
     if (!state.csv) return;
     const out = buildOutput();
@@ -1751,11 +1807,12 @@
     document.getElementById('output-summary').innerHTML = '<div class="stat-row">' +
       '<div class="stat"><span class="stat-k">原始回覆</span><span class="stat-v">' + s.N + '</span></div>' +
       '<div class="stat"><span class="stat-k">篩選刪除</span><span class="stat-v">' + s.removed + '</span></div>' +
+      (s.removedStraight ? '<div class="stat"><span class="stat-k">直線作答刪除</span><span class="stat-v">' + s.removedStraight + '</span></div>' : '') +
       '<div class="stat"><span class="stat-k">有效樣本</span><span class="stat-v">' + s.keep.length + '</span></div>' +
       '<div class="stat"><span class="stat-k">有效回收率</span><span class="stat-v">' + (s.N ? pct1(s.keep.length / s.N) : '—') + '</span></div>' +
       '<div class="stat"><span class="stat-k">整理後欄數</span><span class="stat-v">' + out.cols.length + '</span></div></div>' +
       (function(){ const ci = collectInfo(s); const a = []; if (ci.period) a.push('資料蒐集期間：' + ci.period); if (ci.sim) a.push('含模擬資料 ' + ci.sim.all + ' 筆（有效樣本中 ' + ci.sim.keep + ' 筆），僅供課堂練習'); return a.length ? '<p class="hint small">' + escapeHtml(a.join('；')) + '。這些資訊會寫入「欄名對照表」，供樣本結構分析使用。</p>' : ''; })() +
-      (s.rules.length ? '<p class="hint small">篩選條件：' + s.rules.map((r, k) => '欄' + r.c.no + '「' + escapeHtml(r.c.header) + '」排除「' + Array.from(r.ex).map(escapeHtml).join('」「') + '」，刪除 ' + s.dropBy[k] + ' 筆').join('；') + '。</p>' : '<p class="hint small">未設定篩選題。</p>');
+      (s.rules.length ? '<p class="hint small">篩選條件：' + s.rules.map((r, k) => '欄' + r.c.no + '「' + escapeHtml(r.c.header) + '」排除「' + Array.from(r.ex).map(escapeHtml).join('」「') + '」，刪除 ' + s.dropBy[k] + ' 筆').join('；') + '。</p>' : '<p class="hint small">未設定篩選題。</p>') + (s.removedStraight ? '<p class="hint small">直線作答：' + escapeHtml(straightNote(s)) + '。</p>' : '');
     const issues = nameIssues().filter(t => /重複|底線/.test(t));
     document.getElementById('output-issues').innerHTML = issues.length ? '<div class="notice notice-warn">下載前請先修正步驟 3 的欄名問題：' + issues.slice(0, 5).map(escapeHtml).join(' ') + '</div>' : '';
     const thead = '<thead><tr>' + out.cols.map(o => '<th title="' + escapeHtml(o.c ? o.c.header + (o.option ? '｜' + o.option : '') : '') + '">' + escapeHtml(o.name) + '</th>').join('') + '</tr></thead>';
@@ -1769,6 +1826,7 @@
       ['原始檔案', state.csvFileName || ''],
       ['原始回覆筆數', s.N],
       ['篩選刪除筆數', s.removed, s.rules.map((r, k) => '欄' + r.c.no + '排除「' + Array.from(r.ex).join('」「') + '」：' + s.dropBy[k] + ' 筆').join('；')],
+      ['直線作答刪除筆數', s.removedStraight, straightNote(s)],
       ['有效樣本數', s.keep.length],
       ['有效回收率', s.N ? Number((s.keep.length / s.N).toFixed(4)) : '']
     ];
@@ -1781,7 +1839,7 @@
     const keep = s.keep;
     const outByCol = {};
     out.cols.forEach((o, k) => { if (o.c){ (outByCol[o.c.i] = outByCol[o.c.i] || []).push({ o: o, k: k }); } });
-    if (!out.cols[0].c) aoa.push(['id', 'id', '', '（新增）', '', '', '有效樣本序號 1、2、3⋯⋯', keep.length]);
+    if (!out.cols[0].c) aoa.push(['id', 'id', '', '（新增）', '', '', '受訪者在原始檔的順序，刪除受訪者後不重新編號', keep.length]);
     state.cols.forEach(c => {
       const t = typeOf(c);
       if (REMOVED[t]){
@@ -1789,10 +1847,10 @@
         return;
       }
       (outByCol[c.i] || []).forEach(({ o, k }) => {
-        if (o.kind === 'id'){ aoa.push(['id', 'id', c.no, c.header, '', '', '有效樣本序號 1、2、3⋯⋯（取代原欄位內容）', keep.length]); return; }
+        if (o.kind === 'id'){ aoa.push(['id', 'id', c.no, c.header, '', '', '受訪者在原始檔的順序，刪除受訪者後不重新編號（取代原欄位內容）', keep.length]); return; }
         if (o.kind === 'mc'){
           const n = out.rows.reduce((a, r) => a + (r[k] === 1 ? 1 : 0), 0);
-          aoa.push([o.name, '複選題選項', c.no, c.header, o.option, state.short[o.option] || '', '1＝勾選，0＝未勾選', n]);
+          aoa.push([o.name, '複選題選項', c.no, c.header, o.option, state.short[o.option] || '', '1＝勾選，0＝未勾選，空白＝整題沒有回答', n]);
           return;
         }
         if (o.kind === 'single'){
@@ -1909,7 +1967,7 @@
   function onDataCleared(){
     state.cols = [];
     updateVisibility();
-    ['type-list', 'screen-summary', 'name-table', 'short-table', 'name-issues', 'output-summary', 'output-issues', 'output-preview', 'ai-report'].forEach(id => { document.getElementById(id).innerHTML = ''; });
+    ['type-list', 'screen-summary', 'straight-box', 'name-table', 'short-table', 'name-issues', 'output-summary', 'output-issues', 'output-preview', 'ai-report'].forEach(id => { document.getElementById(id).innerHTML = ''; });
   }
 
   updateVisibility();

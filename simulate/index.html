@@ -293,14 +293,14 @@ const Clean=(function(){
     let hi=cb.hi;
     const sumIdx=k=>{ for (let i=0;i<(hi<0?aoa.length:hi);i++) if (String(aoa[i][0]||"").trim()===k) return i; return -1; };
     const num=k=>{ const i=sumIdx(k); return i>=0?Number(aoa[i][1])||0:null; };
-    const oldN0=num("原始回覆筆數"), oldRemoved=num("篩選刪除筆數")||0;
+    const oldN0=num("原始回覆筆數"), oldRemoved=num("篩選刪除筆數")||0, oldLine=num("直線作答刪除筆數")||0;
     const iSim=sumIdx("模擬資料筆數"), oldSim=iSim>=0?Number(aoa[iSim][1])||0:0, oldNote=iSim>=0?String(aoa[iSim][2]||""):"";
     const oldReal=(oldNote.match(/真實資料\s*(\d+)/)||[])[1], oldSimKeep=+((oldNote.match(/有效樣本中模擬資料\s*(\d+)/)||[])[1]||0);
     const realAll=oldReal!=null?+oldReal:(oldN0!=null?oldN0-oldSim:info.base);
-    const removedReal=Math.max(0,oldRemoved-(oldSim-oldSimKeep));
+    const removedAll=Math.max(0,oldRemoved+oldLine-(oldSim-oldSimKeep)), removedReal=Math.min(oldRemoved,removedAll);
     const N0=realAll+info.sim, valid=info.base+info.sim;
     const set=(k,v)=>{ const i=sumIdx(k); if (i>=0) aoa[i][1]=v; };
-    set("原始回覆筆數",N0); set("篩選刪除筆數",removedReal); set("有效樣本數",valid); set("有效回收率",N0?Number((valid/N0).toFixed(4)):"");
+    set("原始回覆筆數",N0); set("篩選刪除筆數",removedReal); set("直線作答刪除筆數",removedAll-removedReal); set("有效樣本數",valid); set("有效回收率",N0?Number((valid/N0).toFixed(4)):"");
     const simRow=["模擬資料筆數",info.sim,"原始回覆中真實資料 "+realAll+" 筆、模擬資料 "+info.sim+" 筆；有效樣本中模擬資料 "+info.sim+" 筆（以已整理資料擴充，模擬資料僅供課堂練習）"];
     if (iSim>=0) aoa[iSim]=simRow;
     else {
