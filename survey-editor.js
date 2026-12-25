@@ -2,6 +2,7 @@
 // 可逐題檢視與編輯，下載 Word 問卷（同時存入資料夾）、複製純文字，並自動保存在這個瀏覽器內。
 // AI 回覆中給教師檢查的附註、程式碼區塊外的說明文字另外收合顯示，不列入問卷。
 // 用法：SurveyEditor.mount({ before: 元素, key: "pickany", step: 3, fileName: () => "Pick-any問卷_手搖飲料", setup: 步驟 1 區塊, setupSummary: () => "摘要" })
+// check: doc => HTML（選填；顯示在確認問卷區）；nativeOther: true 時複選題的「其他」改用 Google 表單內建的填答欄。
 // 已有問卷內容時，步驟 1 與「貼上 AI 回覆」欄自動收合；before 若為「建立 Google 表單」區塊，預設收合。
 (() => {
   if (window.SurveyEditor) return;
@@ -165,12 +166,12 @@
   /* ---------- 輸出：Google Apps Script（直接建立 Google 表單，不需 AI） ----------
      所有題目設為必填；量表題兩端預設「非常不同意」「非常同意」（量表列有兩端文字時改用量表列的文字）。
      單選題中含「停止作答」的選項：該題之後分頁，選到即送出表單；複選題無法跳題，改以說明文字註明。 */
-  function toGas(doc, fallbackTitle) {
+  function toGas(doc, fallbackTitle, opt) {
     const J = s => JSON.stringify(String(s == null ? "" : s));
     const title = doc.title || fallbackTitle || "問卷";
     const L = [], desc = [];
     let n = 0, items = 0;
-    const STOP = /停止作答|結束作答|不需繼續/;
+    const STOP = /停止作答|結束作答|不需繼續/, OTHER = /^(其他|其它)/;
     L.push("function createForm() {");
     L.push("  var form = FormApp.create(" + J(title) + ");");
     L.push("  form.setTitle(" + J(title) + ");");
@@ -201,12 +202,15 @@
       } else if (ty === "填空題") {
         L.push("  form.addTextItem().setTitle(" + J(t) + ").setRequired(true);");
       } else if (ty === "複選題") {
-        const ops = filled(b.opts), help = [];
+        let ops = filled(b.opts);
+        const help = [], other = !!(opt && opt.nativeOther) && ops.some(x => OTHER.test(x));   // 改用 Google 表單內建的「其他」填答欄
+        if (other) ops = ops.filter(x => !OTHER.test(x));
         if (ops.some(x => STOP.test(x))) help.push("勾選標示停止作答的選項者，請直接送出問卷");
-        if (ops.some(x => /以上皆非/.test(x))) help.push("選以上皆非者，勿勾其他選項");
+        if (ops.some(x => /以上皆[非無不]/.test(x))) help.push("選以上皆非者，勿勾其他選項");
         L.push("  item = form.addCheckboxItem().setTitle(" + J(t) + ").setRequired(true);");
         if (help.length) L.push("  item.setHelpText(" + J(help.join("；")) + ");");
         L.push("  item.setChoices([" + ops.map(x => "item.createChoice(" + J(x) + ")").join(", ") + "]);");
+        if (other) L.push("  item.showOtherOption(true);");
       } else {
         const ops = filled(b.opts), stop = ops.some(x => STOP.test(x));
         L.push("  item = form.addMultipleChoiceItem().setTitle(" + J(t) + ").setRequired(true);");
@@ -590,16 +594,18 @@ button.sve-tog{margin-left:auto!important;font:400 13px/1.5 "Noto Sans TC",sans-
     okCard.className = "sve-card sve-ok";
     okCard.innerHTML = '<h2><span class="sve-step">' + okStep + '</span>預覽並確認問卷</h2>'
       + '<p class="sve-lead">請檢查下方問卷內容是否正確；需要修改請回到步驟 ' + (o.step || 3) + '。確認無誤後按「確認問卷內容」，即可到下一步複製 Apps Script 程式碼，建立 Google 表單。</p>'
+      + (o.check ? '<div class="sve-check"></div>' : '')
       + '<div class="sve-preview"></div>'
       + '<div class="sve-row" style="margin-top:12px"><button type="button" class="pri sve-okbtn">確認問卷內容</button><span class="sve-msg sve-okmsg"></span></div>';
     o.before.parentNode.insertBefore(okCard, o.before);
-    const okPrev = okCard.querySelector(".sve-preview"), okBtn = okCard.querySelector(".sve-okbtn"), okMsg = okCard.querySelector(".sve-okmsg");
+    const okPrev = okCard.querySelector(".sve-preview"), okBtn = okCard.querySelector(".sve-okbtn"), okMsg = okCard.querySelector(".sve-okmsg"), okChk = okCard.querySelector(".sve-check");
     const hasQ = () => !!(st.doc && st.doc.blocks.some(b => b.t === "q" || b.t === "lk"));
     const sig = () => JSON.stringify(st.doc);
     const isOk = () => hasQ() && st.okSig === sig();
     let gb = null, gbNote = null, gasCode = null;
-    const gasText = () => toGas(st.doc, typeof o.fileName === "function" ? o.fileName() : "");
+    const gasText = () => toGas(st.doc, typeof o.fileName === "function" ? o.fileName() : "", { nativeOther: o.nativeOther });
     function refreshOk() {
+      if (okChk) okChk.innerHTML = hasQ() ? o.check(st.doc) : "";
       if (!hasQ()) { okPrev.innerHTML = '<p class="sve-msg">請先在步驟 ' + (o.step || 3) + ' 貼上並解析 AI 回覆。</p>'; okBtn.disabled = true; okMsg.textContent = ""; }
       else { okPrev.innerHTML = viewHtml(st.doc); okBtn.disabled = false; okMsg.textContent = isOk() ? "已確認問卷內容" : (st.okSig ? "問卷在確認後有修改，請重新確認" : ""); }
       okBtn.textContent = isOk() ? "已確認" : "確認問卷內容";
