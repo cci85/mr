@@ -19,6 +19,8 @@
     ["fa", /^fa_.*\.(xlsx|csv|omv)$/i, "因素分析資料"],
     ["seg", /^seg_.*\.(xlsx|csv|omv)$/i, "市場區隔資料"],
     ["result", /^(seg-cluster|seg-result|efa-result|cfa-result)_|^(前測)?樣本結構分析_|^知覺定位分析_|^(0-1資料表|欄名對照表|題組分析|交叉表|共同勾選次數表|卡方檢定結果|競爭圖)/i, "分析結果"],
+    ["rreport", /_(EFA|CFA)報表.*\.txt$/i, "R 報表"],
+    ["rcode", /\.R$/i, "R 程式碼"],
     ["report", /報告.*\.docx$/i, "報告"],
     ["word", /\.docx$/i, "問卷 Word"],
     ["image", /\.(png|svg|jpe?g)$/i, "圖"],
@@ -843,7 +845,7 @@
   }
 
 
-  window.MRStore = { save, kindOf, posReload, get folder() { return dir ? dir.name : ""; }, get research() { return research; } };
+  window.MRStore = { save, kindOf, posReload, list: () => ready ? listCur() : Promise.resolve([]), get folder() { return dir ? dir.name : ""; }, get research() { return research; } };
 
   const start = async () => {
     mountBar();

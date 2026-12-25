@@ -97,7 +97,7 @@
     return out;
   }
   /* ---------- 欄寬：依內容字數計算，緊密為先 ---------- */
-  // 版心寬 = A4 寬 11906 − 左右邊界各 1440；儲存格左右邊距 PAD；中文字寬 = 字級（半點）× 10 twips，英數約 0.55 字
+  // 版心寬 = A4 寬 11906 − 左右邊界各 1440；儲存格左右邊距 PAD；中文字寬 = 字級（半點）× 10 twips，英數約 0.55 字，大寫字母約 0.75 字
   const PAGE_W = 11906 - 2880, PAD = 57;
   function linesOf(td) {
     const c = td.cloneNode(true);
@@ -105,7 +105,7 @@
     return c.textContent.split("\n").map(t => t.replace(/\s+/g, " ").trim());
   }
   const wide = ch => /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6\u3000-\u303f\u2460-\u24ff\u25a0-\u25ff\u2605\u2606\u203b]/.test(ch);
-  const textW = (t, sz) => { let n = 0; for (const ch of t) n += wide(ch) ? 1 : 0.55; return Math.ceil(n * sz * 10); };
+  const textW = (t, sz) => { let n = 0; for (const ch of t) n += wide(ch) ? 1 : /[A-Z]/.test(ch) ? 0.75 : 0.55; return Math.ceil(n * sz * 10); };
   // 最小寬度：英數字串不可斷開；中文至少 4 字（內容較短時以內容為準）
   const minW = (t, sz) => {
     const words = t.match(/[\x21-\x7e\u00b0-\u024f\u0370-\u03ff]+/g) || [];

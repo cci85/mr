@@ -272,6 +272,9 @@ footer{margin-top:28px;color:var(--ink-faint);font-size:13px}
 
 
 
+  <!-- 在 R 執行的共同因素法（r-report.js） -->
+  <section class="panel" id="r-efa" aria-labelledby="r-efa-h"></section>
+
   <!-- 截圖版 -->
   <section class="panel" aria-labelledby="h7s">
     <h2 id="h7s"><span class="step">＋</span>已用 jamovi／SPSS 完成因素分析？</h2>
@@ -315,6 +318,8 @@ footer{margin-top:28px;color:var(--ink-faint);font-size:13px}
     <button type="button" id="btn-copy-cfa-table">複製表2</button>
     <div class="notice ok" style="margin-top:14px"><b>下一步：</b>完成 CFA 後，請<a href="#" data-save>下載因素分數資料檔</a>（含 CFA 建立的指標），再上傳至市場區隔分析。</div>
   </section>
+  <!-- 在 R 執行的區別效度與模型比較（r-report.js） -->
+  <section class="panel" id="r-cfa" aria-labelledby="r-cfa-h"></section>
   </div>
   <footer>所有計算都在您的瀏覽器中完成，資料不會上傳。本工具不使用 AI 服務；報告由您把指令貼到自己的 AI 對話中產生。</footer>
 </main>
@@ -693,7 +698,7 @@ function restoreCfa(c){
   if (!cons.length||cons.some(k=>!k.items.size)) return false;
   S.cfa={cons,res:null}; return true;
 }
-function updSave(){ const e=!!(S.res&&S.res.sol), c=!!(S.cfa&&S.cfa.res); $("btn-save").disabled=!(e||c); }
+function updSave(){ const e=!!(S.res&&S.res.sol), c=!!(S.cfa&&S.cfa.res); $("btn-save").disabled=!(e||c); window.dispatchEvent(new Event("fa-change")); }
 /* 下載時的提醒（原「下載結果」分頁的說明，改以提示顯示） */
 function saveWarn(){ const e=!!(S.res&&S.res.sol), c=!!(S.cfa&&S.cfa.res), m=[];
   if (e&&Array.from({length:S.nf},(_,j)=>j).some(j=>!(S.fnames[j]||"").trim())) m.push("EFA 尚有因素未命名，因素分數欄以「因素1」等預設名稱輸出");
@@ -2267,10 +2272,13 @@ $("btn-copy-ca-table")&&$("btn-copy-ca-table").addEventListener("click",copyCaTa
 $("btn-copy-k")&&$("btn-copy-k").addEventListener("click",()=>copyText($("k-prompt").textContent,"已複製群數決定指令"));
 $("btn-copy").addEventListener("click",()=>copyText($("prompt").textContent,"已複製因素分析報告指令"));
 $("btn-copy-shot").addEventListener("click",()=>copyText(SHOT_PROMPT,"已複製截圖版指令，請連同截圖貼到 AI 對話"));
+/* 供 r-report.js 使用的資料與共用函式 */
+window.FAPage={S, esc, f3, pTxt, toast, copyText, itemRef};
 })();
 </script>
 <style>.toolbox-back.bottom{border-bottom:0;border-top:1px solid #ddd7c9;margin-top:24px}@media (prefers-color-scheme:dark){.toolbox-back.bottom{border-top-color:#373d33}}</style>
 <nav class="toolbox-back bottom"><a href="../">← 回行銷研究工具箱</a></nav>
+<script src="r-report.js"></script>
 <script src="../store.js"></script>
 <script src="../newver.js" data-note="（畫面上的資料與分析結果會清空，需要重新上傳或貼上；已設定資料夾時，資料檔與填寫內容（含 AI 回覆）會自動帶回）"></script>
 </body>
