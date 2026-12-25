@@ -165,13 +165,13 @@
 
   /* ---------- 輸出：Google Apps Script（直接建立 Google 表單，不需 AI） ----------
      所有題目設為必填；量表題兩端預設「非常不同意」「非常同意」（量表列有兩端文字時改用量表列的文字）。
-     單選題中含「停止作答」的選項：該題之後分頁，選到即送出表單；複選題無法跳題，改以說明文字註明。 */
+     單選題中含「停止作答」或「不列入樣本」的選項：該題之後分頁，選到即送出表單；複選題無法跳題，改以說明文字註明。 */
   function toGas(doc, fallbackTitle, opt) {
     const J = s => JSON.stringify(String(s == null ? "" : s));
     const title = doc.title || fallbackTitle || "問卷";
     const L = [], desc = [];
     let n = 0, items = 0;
-    const STOP = /停止作答|結束作答|不需繼續/, OTHER = /^(其他|其它)/;
+    const STOP = /停止作答|結束作答|不需繼續|不列入樣本/, OTHER = /^(其他|其它)/;
     L.push("function createForm() {");
     L.push("  var form = FormApp.create(" + J(title) + ");");
     L.push("  form.setTitle(" + J(title) + ");");
