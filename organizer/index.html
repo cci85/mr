@@ -563,6 +563,39 @@
 
   /* organizer */
   #type-list{ display:flex; flex-direction:column; gap:6px; margin-top:12px; }
+  /* 進度列 */
+  .prog{ position:sticky; top:0; z-index:30; margin:0 0 18px; padding:8px; background:var(--surface); border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow); }
+  .prog ol{ list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+  .prog button{ width:100%; height:100%; display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:8px 12px; border:1px solid transparent; border-radius:8px; background:none; color:var(--ink-soft); font:inherit; text-align:left; cursor:pointer; }
+  .prog button:hover:not(:disabled){ background:var(--surface-2); }
+  .prog button:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; }
+  .prog button:disabled{ opacity:.5; cursor:default; }
+  .prog b{ font-size:15px; color:var(--ink); }
+  .prog span{ font-size:13px; }
+  .prog .here{ border-color:var(--accent); }
+  .prog .done span{ color:var(--good); }
+  .prog .todo{ background:var(--warn-soft); }
+  .prog .todo b, .prog .todo span{ color:var(--warn); font-weight:700; }
+  @media (max-width:640px){ .prog b{ font-size:13px; } .prog span{ font-size:11px; } .prog button{ padding:6px; } }
+  #section-upload, #section-types, #section-names, #section-output{ scroll-margin-top:92px; }
+  /* 必做步驟 */
+  #section-names.must{ border:2px solid var(--warn); }
+  #section-names.must .step-badge{ background:var(--warn); color:var(--surface); }
+  .must-tag{ display:inline-block; margin-right:8px; padding:2px 10px; border-radius:6px; background:var(--warn); color:var(--surface); font-family:var(--font-body); font-size:15px; vertical-align:3px; }
+  .name-status{ margin:0 0 16px; padding:14px 16px; border-radius:10px; font-size:16px; }
+  .name-status strong{ font-size:20px; }
+  #ai-paste{ border:2px solid var(--accent); }
+  /* 欄位類型收合 */
+  .tl-fold{ border:1px solid var(--border); border-radius:10px; background:var(--surface); }
+  .tl-fold > summary{ cursor:pointer; padding:12px 14px; font-weight:600; }
+  .tl-fold > summary .tl-names{ font-weight:400; font-size:13px; color:var(--ink-soft); }
+  .tl-fold > .tl-in{ display:grid; gap:8px; padding:0 12px 12px; }
+  .tl-h{ margin:6px 0 0; font-weight:600; }
+  /* 下載前提醒 */
+  .ask{ max-width:min(460px,92vw); padding:24px; border:1px solid var(--border); border-radius:14px; background:var(--surface); color:var(--ink); }
+  .ask::backdrop{ background:rgba(0,0,0,.45); }
+  .ask h3{ margin:0 0 8px; font-size:19px; } .ask p{ margin:0 0 18px; }
+  .ask div{ display:flex; gap:10px; flex-wrap:wrap; }
   .tl-row{ border:1px solid var(--border); border-radius:10px; padding:8px 12px; background:var(--surface-2); min-width:0; }
   .tl-row.t-personal, .tl-row.t-drop{ opacity:.6; }
   .tl-row.t-screen{ border-color:var(--warn); }
@@ -601,6 +634,15 @@
     <p class="lede">上傳 Google 表單回覆，依原題目順序整理成可直接分析的資料檔：刪除篩選題排除的受訪者與個人資料，複選題拆成 0／1 欄，單選題保留縮減後的文字，量表題保留數值，並以前綴與簡稱重新命名所有欄位。整理後的檔案可直接上傳至「複選題組分析產生器」與「複選題卡方檢定器」。</p>
   </header>
 
+  <nav class="prog" id="prog" aria-label="整理步驟">
+    <ol>
+      <li><button type="button" data-go="section-upload"><b>1 上傳</b><span id="pg-1"></span></button></li>
+      <li><button type="button" data-go="section-types"><b>2 欄位類型</b><span id="pg-2"></span></button></li>
+      <li><button type="button" data-go="section-names"><b>3 題目簡稱</b><span id="pg-3"></span></button></li>
+      <li><button type="button" data-go="section-output"><b>4 下載</b><span id="pg-4"></span></button></li>
+    </ol>
+  </nav>
+
   <section class="card" id="section-upload">
     <div class="card-head">
       <span class="step-badge">1</span>
@@ -637,7 +679,7 @@
       <span class="step-badge">2</span>
       <div>
         <h2>確認欄位類型</h2>
-        <p class="hint">工具已依內容自動判斷每一欄的類型，請逐一檢查並修改。篩選題請勾選要排除的答案，回答這些答案的受訪者會被刪除；複選題請貼上表單中的原始選項（每行一個），選項文字含逗號也能正確辨識。</p>
+        <p class="hint">工具已依內容自動判斷每一欄的類型。需要先確認的欄位列在最上面，其他欄位依類型收合，點一下即可展開檢查與修改。篩選題請勾選要排除的答案，回答這些答案的受訪者會被刪除；複選題請貼上表單中的原始選項（每行一個），選項文字含逗號也能正確辨識。</p>
       </div>
     </div>
     <div class="notice notice-tip">類型說明：id 改為 1、2、3⋯⋯的序號；個人資料與「移除」不會出現在下載檔；篩選題於刪除受訪者後移除；單選題保留文字（可縮減）；是非題編碼為是＝1、否＝0；數值／量表保留數字；複選題拆成每個選項一欄 0／1；文字保留原文。</div>
@@ -649,15 +691,17 @@
     <div class="card-head">
       <span class="step-badge">3</span>
       <div>
-        <h2>欄名、前綴與選項簡稱</h2>
-        <p class="hint">複製 AI 指令交給其他 AI（如 ChatGPT、Gemini），由它依題目決定欄名、前綴與選項簡稱，再貼回套用；也可以在下方表格直接修改。量表題以「代碼＋題序＋題項簡稱」命名（如 M1口渴解渴）；品牌相關題目依品牌順序以 B1、B2⋯⋯為代碼（是否喝過該品牌為 B1原萃，其他品牌題如 B1滿意度，品牌的複選題如 B1_低熱量）；其他單題只用簡稱（如 飲用頻率）；複選題為「代碼_選項簡稱」（如 CH_超商）。簡稱至多 6 個字，代碼與題序不計入；單題欄名不使用底線。</p>
+        <h2><span class="must-tag">必做</span>替題目取簡稱</h2>
+        <p class="hint">複製 AI 指令交給其他 AI（如 ChatGPT、Gemini），由它依題目決定欄名、前綴與選項簡稱，再貼回套用；也可以在下方表格直接修改。分析工具會用簡稱畫圖、製表；沒有簡稱的題目，圖表上只會顯示 Q3、Q4。</p>
+        <details class="prompt-peek"><summary>檢視欄名與前綴的命名規則</summary><p class="hint">量表題以「代碼＋題序＋題項簡稱」命名（如 M1口渴解渴）；品牌相關題目依品牌順序以 B1、B2⋯⋯為代碼（是否喝過該品牌為 B1原萃，其他品牌題如 B1滿意度，品牌的複選題如 B1_低熱量）；其他單題只用簡稱（如 飲用頻率）；複選題為「代碼_選項簡稱」（如 CH_超商）。簡稱至多 6 個字，代碼與題序不計入；單題欄名不使用底線。</p></details>
       </div>
     </div>
+    <div id="name-status"></div>
     <div class="short-steps">
       <div class="short-step">
         <span class="short-no">1</span>
         <div class="short-body">
-          <p>複製指令，貼給其他 AI。</p>
+          <p>複製指令，貼給其他 AI。老師已提供命名清單時，可以跳過這一步。</p>
           <div class="row-actions tight">
             <button class="btn btn-secondary" id="btn-copy-prompt" type="button">複製 AI 指令</button>
           </div>
@@ -667,7 +711,7 @@
       <div class="short-step">
         <span class="short-no">2</span>
         <div class="short-body">
-          <p>把 AI 的回覆貼在這裡：欄名為「欄號｜新欄名」，選項為「原始選項｜簡稱」。</p>
+          <p>把 AI 的回覆（或老師提供的命名清單）貼在這裡，再按「套用欄名與簡稱」：欄名為「欄號｜新欄名」，選項為「原始選項｜簡稱」。</p>
           <textarea id="ai-paste" rows="8" placeholder="例如：&#10;欄3｜飲用頻率&#10;欄4｜CH&#10;欄6｜M1口渴解渴&#10;欄23｜B1原萃&#10;欄24｜B1&#10;欄25｜B1滿意度&#10;是(請依照您對「原萃」的實際體驗及感受回答以下各題)｜是"></textarea>
           <div class="row-actions tight">
             <button class="btn btn-primary" id="btn-apply-ai" type="button">套用欄名與簡稱</button>
@@ -703,6 +747,12 @@
     <div class="row-actions">
       <button class="btn btn-primary" id="btn-download-xlsx" type="button">下載整理後的資料（Excel）</button>
     </div>
+    <dialog class="ask" id="ask-name" aria-labelledby="ask-h">
+      <h3 id="ask-h"></h3>
+      <p>沒有簡稱的題目，分析圖表上只會顯示 Q3、Q4 這類代號，之後很難看懂。建議先回步驟 3 命名。</p>
+      <div><button class="btn btn-primary" id="ask-back" type="button">回去取簡稱</button>
+      <button class="btn btn-secondary" id="ask-go" type="button">仍要下載</button></div>
+    </dialog>
     <div class="row-actions">
       <button class="btn btn-text danger" id="btn-clear-config" type="button">重設全部設定</button>
     </div>
@@ -1291,10 +1341,12 @@
     if (c.comma) parts.push(c.comma + ' 筆含逗號');
     return parts.join('｜');
   }
+  const FIRST_TYPES = { screen: 1, personal: 1, drop: 1, text: 1 };
   function renderTypes(){
     refreshOptOrder();
     const box = document.getElementById('type-list');
-    box.innerHTML = state.cols.map(c => {
+    const opened = new Set(Array.from(box.querySelectorAll('.tl-fold[open]')).map(d => d.dataset.type));
+    const rowHtml = c => {
       const t = typeOf(c), cf = state.cfg[c.header] || {};
       let html = '<div class="tl-row t-' + t + '" data-i="' + c.i + '">' +
         '<div class="tl-head"><span class="tl-no">欄' + c.no + '</span>' +
@@ -1323,7 +1375,15 @@
           '<div class="tl-report" data-role="report"></div></details>';
       }
       return html + '</div>';
-    }).join('');
+    };
+    /* 需要確認的類型直接列出，其他依類型收合（重新繪製時保留原本展開的類型） */
+    const first = state.cols.filter(c => FIRST_TYPES[typeOf(c)]);
+    let list = first.length ? '<p class="tl-h">請先確認這 ' + first.length + ' 欄</p>' + first.map(rowHtml).join('') : '';
+    const rest = TYPES.filter(x => !FIRST_TYPES[x[0]]).map(x => [x, state.cols.filter(c => typeOf(c) === x[0])]).filter(g => g[1].length);
+    if (rest.length) list += '<p class="tl-h">其他欄位已自動判斷（點一下展開）</p>' + rest.map(g =>
+      '<details class="tl-fold" data-type="' + g[0][0] + '"' + (opened.has(g[0][0]) ? ' open' : '') + '><summary>' + escapeHtml(g[0][1].replace(/（.*）/, '')) + '：' + g[1].length + ' 欄 ' +
+      '<span class="tl-names">欄' + g[1].slice(0, 8).map(c => c.no).join('、') + (g[1].length > 8 ? '⋯⋯' : '') + '</span></summary><div class="tl-in">' + g[1].map(rowHtml).join('') + '</div></details>').join('');
+    box.innerHTML = list;
     state.cols.filter(c => typeOf(c) === 'mc').forEach(renderMcReport);
     renderScreenSummary();
   }
@@ -1453,6 +1513,37 @@
     });
     return out;
   }
+  function unnamedCols(){ return namedCols().filter(c => !cleanName((state.cfg[c.header] || {}).name)); }
+  function goTo(id){ document.getElementById(id).scrollIntoView({ block: 'start' }); }
+  /* 進度列與步驟 3 的完成狀態 */
+  function renderProgress(){
+    const has = !!state.csv, set = (n, t, cls) => {
+      const el = document.getElementById('pg-' + n), b = el.parentNode;
+      el.textContent = t; b.disabled = n > 1 && !has;
+      b.classList.toggle('done', cls === 'done'); b.classList.toggle('todo', cls === 'todo');
+    };
+    const sec = document.getElementById('section-names'), box = document.getElementById('name-status');
+    if (!has){ set(1, '請先上傳檔案'); set(2, ''); set(3, ''); set(4, ''); sec.classList.remove('must'); box.innerHTML = ''; return; }
+    const total = namedCols().length, un = unnamedCols(), s = screening();
+    set(1, '已上傳 ' + s.N + ' 筆', 'done');
+    set(2, state.cols.length + ' 欄，有效 ' + s.keep.length + ' 筆');
+    set(3, (un.length ? '必做：' : '') + '已命名 ' + (total - un.length) + '／' + total + ' 題', un.length ? 'todo' : 'done');
+    set(4, un.length ? '請先完成步驟 3' : '可以下載');
+    sec.classList.toggle('must', un.length > 0);
+    box.innerHTML = un.length
+      ? '<div class="name-status notice-warn"><strong>還有 ' + un.length + ' 題沒有命名</strong>' + (un.length < total ? '（' + un.slice(0, 8).map(c => '欄' + c.no).join('、') + (un.length > 8 ? '⋯⋯' : '') + '）' : '') + '。請依下面 1、2、3 完成。</div>'
+      : '<div class="name-status notice-ok"><strong>' + total + ' 題都已命名</strong>。請檢查下方表格，再到步驟 4 下載。</div>';
+  }
+  document.getElementById('prog').addEventListener('click', function(e){ const b = e.target.closest('button[data-go]'); if (b) goTo(b.dataset.go); });
+  (function(){
+    const bs = Array.from(document.querySelectorAll('#prog button')); let wait = false;
+    function mark(){
+      wait = false; let cur = bs[0];
+      bs.forEach(b => { const el = document.getElementById(b.dataset.go); if (!el.hidden && el.getBoundingClientRect().top < 160) cur = b; });
+      bs.forEach(b => { b.classList.toggle('here', b === cur); if (b === cur) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
+    }
+    addEventListener('scroll', function(){ if (!wait){ wait = true; requestAnimationFrame(mark); } }, { passive: true }); mark();
+  })();
   function nameIssues(){
     const issues = [];
     const cols = outputColumns();
@@ -1464,7 +1555,6 @@
       if (t !== 'mc' && n.indexOf('_') !== -1) issues.push('欄' + c.no + '「' + n + '」不是複選題，欄名不宜含底線，否則分析工具會誤認為複選題組。');
       if (t === 'mc' && !/^[A-Za-z][A-Za-z0-9]{0,3}$/.test(n)) issues.push('欄' + c.no + ' 的複選題前綴「' + n + '」建議改為英文字母開頭、至多 4 個字元（如 CH、B1），分析工具才能沿用為題組代碼。');
       if (t !== 'mc' && wlen(n.replace(/^[A-Za-z]+[0-9]*/, '')) > 6) issues.push('欄' + c.no + '「' + n + '」的簡稱超過 6 個字（代碼與題序不計）。');
-      if (!cleanName((state.cfg[c.header] || {}).name)) issues.push('欄' + c.no + ' 尚未命名，暫用「' + n + '」。');
     });
     groupList().forEach(g => {
       if (!g.name) issues.push('題組「' + g.code + '」尚未命名，分析工具中會顯示為「題組 ' + g.code + '」。');
@@ -1517,6 +1607,7 @@
     const issues = nameIssues();
     document.getElementById('name-issues').innerHTML = issues.length ? '<div class="notice notice-warn"><ul>' + issues.slice(0, 20).map(t => '<li>' + escapeHtml(t) + '</li>').join('') +
       (issues.length > 20 ? '<li>⋯⋯等 ' + issues.length + ' 項</li>' : '') + '</ul></div>' : '<div class="notice notice-ok">欄名沒有重複，格式正確。</div>';
+    renderProgress();
   }
   document.getElementById('lgroup-table').addEventListener('change', function(e){
     if (!e.target.classList.contains('sn-input')) return;
@@ -1727,6 +1818,14 @@
   }
   document.getElementById('btn-download-xlsx').addEventListener('click', function(){
     if (!state.csv) return;
+    const n = unnamedCols().length, ask = document.getElementById('ask-name');
+    if (!n || typeof ask.showModal !== 'function'){ downloadXlsx(); return; }
+    document.getElementById('ask-h').textContent = '還有 ' + n + ' 題沒有命名';
+    ask.showModal();
+  });
+  document.getElementById('ask-back').addEventListener('click', function(){ document.getElementById('ask-name').close(); goTo('section-names'); });
+  document.getElementById('ask-go').addEventListener('click', function(){ document.getElementById('ask-name').close(); downloadXlsx(); });
+  function downloadXlsx(){
     const issues = nameIssues().filter(t => /重複/.test(t));
     if (issues.length){ toast('欄名有重複，請先在步驟 3 修正', 'error'); return; }
     const out = buildOutput();
@@ -1753,7 +1852,7 @@
       console.error(err);
       toast('產生 Excel 檔時發生錯誤', 'error');
     }
-  });
+  }
 
   /* ---------- settings ---------- */
   document.getElementById('btn-export-config').addEventListener('click', function(){
@@ -1796,6 +1895,7 @@
   function updateVisibility(){
     const has = !!state.csv;
     ['section-types', 'section-names', 'section-output'].forEach(id => { document.getElementById(id).hidden = !has; });
+    renderProgress();
   }
   function onDataLoaded(){
     useScope(scopeFor(), false);
