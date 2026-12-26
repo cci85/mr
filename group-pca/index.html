@@ -417,6 +417,10 @@
   .pca-table thead th.marg{ text-align:right; background:var(--surface-2); color:var(--ink-soft); }
   .pca-table th.rowlabel{ background:var(--surface); font-weight:500; color:var(--ink); }
   .pca-table td.strong{ font-weight:700; color:var(--accent-strong); }
+  .check-scroll{ max-height:430px; overflow:auto; }
+  .strat-table td{ white-space:normal; vertical-align:top; min-width:11em; text-align:left; }
+  .focal-row{ margin:6px 0; font-size:14px; }
+  .focal-row select{ font:inherit; padding:4px 8px; max-width:100%; }
   .pca-table td.diag{ color:var(--ink-faint); text-align:center; }
   .pca-table tr.kept th, .pca-table tr.kept td{ background:var(--accent-soft); color:var(--accent-strong); font-weight:600; }
   .corr-table td.corr.pos{ background:color-mix(in srgb, var(--accent) calc(var(--a) * 28%), transparent); }
@@ -713,7 +717,7 @@
       <span class="step-badge">3</span>
       <div>
         <h2>題組分析：勾選率、主成分與競爭圖</h2>
-        <p class="hint">每個題組各自分析：勾選率 → Pearson 相關係數矩陣 → 特徵值 → 未轉軸負荷量 → 競爭圖。建立或修改題組後會自動重新計算。</p>
+        <p class="hint">每個題組各自分析：勾選率 → 共同考慮表 → Pearson 相關係數矩陣 → 特徵值 → 未轉軸負荷量與共同性 → 競爭圖 → 核對表 → 階段性的策略意涵。建立或修改題組後會自動重新計算。</p>
       </div>
     </div>
     <div class="row-actions full-report-bar" id="full-report-bar">
@@ -1171,6 +1175,14 @@
       if (m){ c.label = m[3]; c.prefix = m[1]; c.gsrc = 'bin' + SEP + m[1] + '#'; c.stem = '代碼為「' + m[1] + '」＋序號的 0／1 欄位（如 ' + c.header + '）'; return; }
       c.gsrc = null;
     });
+    /* 整題空白（同一題組的欄位全部沒有值）：不當成「沒有選」，不列入該題組 */
+    const ans = {};
+    cols.forEach(c => {
+      if (!c.gsrc) return;
+      const a = ans[c.gsrc] = ans[c.gsrc] || new Array(N).fill(false);
+      for (let r = 0; r < N; r++) if (!a[r] && cellText(r, c.header) !== '') a[r] = true;
+      c.ans = a;
+    });
     return cols.filter(c => c.gsrc);
   }
   function computeMcCands(){
@@ -1192,6 +1204,7 @@
     });
     return out;
   }
+  function ansN(c){ return c.ans ? c.ans.reduce((a, b) => a + (b ? 1 : 0), 0) : (state.csv ? state.csv.rows.length : 0); }
   function poolCols(){ return state.native.concat(state.generated ? state.generated.cols : []); }
   function poolMap(){ const m = {}; poolCols().forEach(c => { m[c.key] = c; }); return m; }
 
@@ -1442,17 +1455,16 @@
     const rows = [];
     for (let r = 0; r < state.csv.rows.length; r++){
       if (keep && !keep(r)) continue;
-      rows.push([r + 1].concat(idHeader ? [cellText(r, idHeader)] : []).concat(segCol ? [segValueRow(r)] : []).concat(cols.map(c => c.vec[r])));
+      rows.push([r + 1].concat(idHeader ? [cellText(r, idHeader)] : []).concat(segCol ? [segValueRow(r)] : []).concat(cols.map(c => c.ans && !c.ans[r] ? '' : c.vec[r])));
     }
     return { headers, rows };
   }
   function codebookCsv(){
     const lm = colLetterMap();
-    const N = state.csv ? state.csv.rows.length : 0;
     const rows = [['欄名', '代碼', '題組名稱', '題目', '原始選項', '簡稱', '勾選人數', '勾選率', '納入分析', '未納入原因']];
     groupsResolved().forEach(g => {
       const sel = new Set(g.selected.map(c => c.key));
-      const rateOf = c => N ? c.vec.reduce((a, b) => a + b, 0) / N : 0;
+      const rateOf = c => ansN(c) ? c.vec.reduce((a, b) => a + b, 0) / ansN(c) : 0;
       const candidates = g.selected.filter(c => rateOf(c) >= state.minRate - 1e-9 && rateOf(c) > 0 && rateOf(c) < 1);
       const enough = candidates.length >= 3;
       g.cols.forEach(c => {
@@ -1524,11 +1536,11 @@
       box.innerHTML = '<p class="empty-hint">找不到可分組的 0／1 欄位。請上傳「問卷資料整理器」產出的檔案：複選題欄名為「前綴_選項」（如 CH_超商），是非題欄名為「字母＋序號＋名稱」（如 B1原萃）。</p>';
       return;
     }
-    const N = state.csv ? state.csv.rows.length : 0;
     const letterCount = {};
     groups.forEach(g => { letterCount[g.letter] = (letterCount[g.letter] || 0) + 1; });
     box.innerHTML = groups.map((g, gi) => {
       const sel = new Set(g.selected.map(c => c.key));
+      const N = g.cols.length ? ansN(g.cols[0]) : 0;
       const items = g.cols.map((c, ci) => {
         const n = c.vec.reduce((a, b) => a + b, 0);
         const sh = state.short[c.label];
@@ -1812,13 +1824,15 @@
     }
     const qs = groups.map(g => ({ id: g.src, name: g.letter + '｜' + g.dispName }));
     const columns = [], vecs = [];
-    groups.forEach((g, gi) => g.selected.forEach(c => { columns.push({ qId: qs[gi].id, qName: qs[gi].name, option: dispLabel(c.label), full: c.label, header: c.header, overallRate: N ? c.vec.reduce((a, b) => a + b, 0) / N : 0 }); vecs.push(c.vec); }));
+    groups.forEach((g, gi) => g.selected.forEach(c => { columns.push({ qId: qs[gi].id, qName: qs[gi].name, option: dispLabel(c.label), full: c.label, header: c.header, overallRate: ansN(c) ? c.vec.reduce((a, b) => a + b, 0) / ansN(c) : 0 }); vecs.push(c.vec); }));
     const matrix = [], rowsMeta = [];
     for (let r = 0; r < N; r++){
       matrix.push(vecs.map(v => v[r]));
       rowsMeta.push({ seq: r + 1, rowIndex: r });
     }
-    state.dummy = { qs: qs, columns: columns, matrix: matrix, rowsMeta: rowsMeta };
+    const ans = {};
+    groups.forEach(g => { ans[g.src] = g.cols[0].ans || null; });
+    state.dummy = { qs: qs, columns: columns, matrix: matrix, rowsMeta: rowsMeta, ans: ans };
     updateVisibility();
     runAllPca();
   }
@@ -1958,8 +1972,98 @@
     return pairs;
   }
 
+  /* KMO：相關係數平方和 ÷（相關係數平方和 ＋ 偏相關係數平方和）；相關矩陣不可逆時回傳 null */
+  function kmoOf(R){
+    const n = R.length, a = R.map((r, i) => r.concat(r.map((_, j) => i === j ? 1 : 0)));
+    for (let c = 0; c < n; c++){
+      let p = c;
+      for (let i = c + 1; i < n; i++) if (Math.abs(a[i][c]) > Math.abs(a[p][c])) p = i;
+      if (Math.abs(a[p][c]) < 1e-10) return null;
+      const t = a[c]; a[c] = a[p]; a[p] = t;
+      const v = a[c][c];
+      for (let j = 0; j < 2 * n; j++) a[c][j] /= v;
+      for (let i = 0; i < n; i++) if (i !== c){ const f = a[i][c]; if (f) for (let j = 0; j < 2 * n; j++) a[i][j] -= f * a[c][j]; }
+    }
+    let r2 = 0, p2 = 0;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i !== j){
+      r2 += R[i][j] * R[i][j];
+      p2 += a[i][n + j] * a[i][n + j] / (a[i][n + i] * a[j][n + j]);
+    }
+    return r2 + p2 > 0 ? r2 / (r2 + p2) : null;
+  }
+  /* 每一對選項的點距與相關係數：點距由近到遠、相關由高到低各給一個名次 */
+  function pairTable(res){
+    const out = [], q = v => Math.round(v * 1000) / 1000;   /* 用表上三位小數的負荷量計算，學生可以照表驗算 */
+    for (let i = 0; i < res.K; i++) for (let j = i + 1; j < res.K; j++) out.push({ i: i, j: j, r: res.R[i][j],
+      d: Math.hypot(q(res.loadings[i][0]) - q(res.loadings[j][0]), q(res.loadings[i][1]) - q(res.loadings[j][1])) });
+    out.slice().sort((x, y) => y.r - x.r).forEach((p, k) => { p.rr = k + 1; });
+    out.sort((x, y) => x.d - y.d).forEach((p, k) => { p.dr = k + 1; });
+    return out;
+  }
+  const LOW_COMM = 0.5, LOW_EXPL = 0.5, LOW_KMO = 0.5;
+  function lowCommNames(res, idx){ return idx.filter(i => res.comm[i] < LOW_COMM).map(i => res.used[i].option + '（' + f3(res.comm[i]) + '）').join('、'); }
+  function reliabilityNotes(res){
+    const out = [], low = lowCommNames(res, res.used.map((_, i) => i));
+    if (res.explained < LOW_EXPL) out.push('前兩個主成分只解釋 ' + pct1(res.explained) + '，低於 50%');
+    if (low) out.push('共同性低於 .50 的選項：' + low);
+    if (res.kmo === null) out.push('有選項可以由其他選項完全推算，不能計算 KMO');
+    else if (res.kmo < LOW_KMO) out.push('KMO 是 ' + f3(res.kmo) + '，低於 .50');
+    return out;
+  }
+  /* 共同考慮表：選了某個選項的人，同時選其他選項的情形 */
+  function focalIdx(res){
+    const v = (state.focal || {})[res.key], i = res.used.findIndex(it => it.full === v);
+    return i < 0 ? 0 : i;
+  }
+  function coTable(res, f){
+    const a = res.used[f];
+    return res.used.map((it, i) => ({ i: i, it: it })).filter(x => x.i !== f).map(x => {
+      let n = 0;
+      for (let r = 0; r < res.N; r++) n += a.col[r] * x.it.col[r];
+      return { option: x.it.option, n: n, p: n / a.count, all: x.it.rate, exp: a.count * x.it.count / res.N };
+    }).sort((x, y) => y.n - x.n);
+  }
+  /* 階段性的策略意涵。「明顯」＝ N × r² 大於 3.84（自由度 1 的卡方檢定 p < .05），是本工具用來篩選的設計，沒有做多次檢定的校正 */
+  function isBrandGroup(res){
+    const t = String(res.name).replace(/^[^｜]*｜/, '') + ' ' + groupStems(res).join(' ');
+    return /考慮|喝過|買過|用過|吃過|開過|坐過|品牌|車款/.test(t) && !/聯想|特質|情境|場合|時機|時候|通路|哪裡|哪裏|地方|媒體|社群|休閒|資訊/.test(t);
+  }
+  const STRAT_HEAD = ['報表結果', '現在可以說的策略意涵', '還不能說的', '下一步怎麼核對'];
+  function stratRows(res){
+    const B = isBrandGroup(res), nm = i => res.used[i].option, sig = p => res.N * p.r * p.r > 3.841;
+    const byR = res.pairs.slice().sort((x, y) => y.r - x.r), out = [];
+    const ctx = B ? '用正典相關分析，查明受訪者在哪些情境選這些選項' : '用正典相關分析，和品牌或其他複選題一起看';
+    const top = byR[0], two = p => nm(p.i) + ' 與 ' + nm(p.j);
+    if (top.r > 0 && sig(top)) out.push([two(top) + ' 的相關最高（' + apaR(top.r) + '），圖上距離是第 ' + top.dr + ' 近（' + f3(top.d) + '）',
+      B ? '比較競爭對手時，這兩個選項要優先互相對照' : '這兩個選項比較常一起被選，可以先放在一起研究',
+      B ? '兩者會搶走彼此的銷售量' : '選其中一個，就會造成選另一個', ctx]);
+    else out.push(['相關最高的是 ' + two(top) + '（' + apaR(top.r) + '），沒有明顯的正相關', '目前看不出特別常一起被選的組合', '這些選項彼此完全沒有關係', ctx]);
+    const neg = byR.slice().reverse().filter(p => p.r < 0 && sig(p)).slice(0, 3);
+    if (neg.length) out.push([neg.map(p => two(p) + '（' + apaR(p.r) + '）').join('、') + '是負相關',
+      '選其中一個的受訪者，比較少選另一個，' + (B ? '比較對手時' : '分析時') + '可以分開看',
+      B ? '其中一個的定位比較成功，或不容易被取代' : '兩者是完全不同的人在選', ctx]);
+    const f = focalIdx(res), F = nm(f), mine = byR.filter(p => p.i === f || p.j === f), oth = p => p.i === f ? p.j : p.i;
+    let hot = 0; res.used.forEach((it, i) => { if (it.rate > res.used[hot].rate) hot = i; });
+    const hp = mine.find(p => oth(p) === hot);
+    if (hp && hp.r < 0 && sig(hp)) out.push([nm(hot) + ' 的勾選率最高（' + pct1(res.used[hot].rate) + '），但是和 ' + F + ' 是負相關（' + apaR(hp.r) + '）',
+      '不要只因為 ' + nm(hot) + ' 很多人選，就把它當成 ' + F + (B ? ' 的主要對手' : ' 的主要搭配'), nm(hot) + ' 對 ' + F + ' 完全沒有影響',
+      B ? '查明選 ' + F + ' 的受訪者在哪些情境使用，再決定要和誰比較' : ctx]);
+    const mp = mine.filter(p => p.r > 0 && sig(p));
+    if (!mp.length) out.push([F + ' 和其他選項都沒有明顯的正相關（最高 ' + apaR(mine[0].r) + '）',
+      B ? '目前看不出 ' + F + ' 固定的競爭對手，還不適合鎖定單一對手來規劃溝通' : '目前看不出 ' + F + ' 常和哪個選項一起被選',
+      B ? F + ' 的定位不清楚，或市場上有空缺' : F + ' 不重要', B ? '用知覺定位分析，比較受訪者怎麼看各品牌的特質' : ctx]);
+    else out.push([F + ' 和 ' + mp.map(p => nm(oth(p)) + '（' + apaR(p.r) + '）').join('、') + '有明顯的正相關',
+      B ? '研究 ' + F + ' 時，先和這些選項比較' : '研究 ' + F + ' 時，可以同時看這些選項', B ? F + ' 的顧客會改買這些選項' : '兩者有因果關係',
+      B ? '用知覺定位分析，比較受訪者怎麼看各品牌的特質' : ctx]);
+    const notes = reliabilityNotes(res);
+    if (notes.length) out.push([notes.join('；'), '圖只用來看大致的位置', '圖上靠近，就' + (B ? '代表互相競爭' : '代表常一起被選'), '以相關係數表和核對表為準']);
+    return out;
+  }
+
   function analyzeGroup(q, idxs, seg){
     const d = state.dummy;
+    const asked = idxs.length, ans = d.ans && d.ans[q.id];
+    if (ans) idxs = idxs.filter(r => ans[r]);
     const N = idxs.length;
     const all = d.columns.map((c, idx) => ({ option: c.option, full: c.full || c.option, header: c.header, idx: idx, qId: c.qId, overallRate: c.overallRate })).filter(c => c.qId === q.id);
     const items = all.map(c => {
@@ -1971,7 +2075,7 @@
     const lowItems = items.filter(it => it.low);
     const used = items.filter(it => !it.low && it.count > 0 && it.count < N);
     const excluded = items.filter(it => !it.low && !(it.count > 0 && it.count < N));
-    const res = { qid: q.id, name: q.name || '(未命名題組)', N: N, items: items, used: used, excluded: excluded, lowItems: lowItems, ok: false,
+    const res = { qid: q.id, name: q.name || '(未命名題組)', N: N, items: items, used: used, excluded: excluded, lowItems: lowItems, blank: asked - N, ok: false,
       seg: seg || null, key: q.id + '|' + (seg ? seg.col + '=' + seg.value : '') };
     if (used.length < 3) return res;
     const K = used.length;
@@ -1992,6 +2096,9 @@
     res.eigen = eig.map(e => e.value);
     res.loadings = used.map((it, i) => [loadings[0][i], loadings[1][i]]);
     res.explained = (res.eigen[0] + res.eigen[1]) / K;
+    res.comm = res.loadings.map(l => l[0] * l[0] + l[1] * l[1]);
+    res.kmo = kmoOf(R);
+    res.pairs = pairTable(res);
     return res;
   }
 
@@ -2023,7 +2130,7 @@
   const LABEL_SIZE = 17, LABEL_H = 22, AXIS_SIZE = 15, NOTE_SIZE = 13;
   state.labelOverrides = state.labelOverrides || {};
 
-  /* 依資料範圍排版：兩軸同一比例尺，不以 (0,0) 為中心 */
+  /* 依資料範圍排版：兩軸使用相同比例尺，不以 (0,0) 為中心 */
   const MAX_BUBBLE_R = 36;
   function computeMapLayout(res){
     const pts = [], hidden = [];
@@ -2056,13 +2163,14 @@
     const minSpan = 0.1;
     if (dw < minSpan){ minX -= (minSpan - dw) / 2; maxX += (minSpan - dw) / 2; dw = minSpan; }
     if (dh < minSpan){ minY -= (minSpan - dh) / 2; maxY += (minSpan - dh) / 2; dh = minSpan; }
-    /* 兩軸各自縮放，讓泡泡群填滿圖框；邊界只留圓的半徑與少量間隙 */
+    /* 兩軸使用相同的比例尺（取較小者），點和點的距離才不會變形；多出來的空間平均留在兩側 */
     const padX = maxR + 10, padY = maxR + 8;
-    const sx = (fw - 2 * padX) / dw, sy = (fh - 2 * padY) / dh;
+    const sc = Math.min((fw - 2 * padX) / dw, (fh - 2 * padY) / dh);
+    const offX = (fw - dw * sc) / 2, offY = (fh - dh * sc) / 2;
     const fx = ml, fy = mt;
     pts.forEach(p => {
-      p.x = fx + padX + (p.lx - minX) * sx;
-      p.y = fy + padY + (maxY - p.ly) * sy;
+      p.x = fx + offX + (p.lx - minX) * sc;
+      p.y = fy + offY + (maxY - p.ly) * sc;
     });
     const L = { pts: pts, hidden: hidden, noteLines: noteLines, fx: fx, fy: fy, fw: fw, fh: fh, W: W, H: H0 };
     placeLabels(L);
@@ -2302,12 +2410,14 @@
     if (res.ok){
       html += '<p class="pca-meta"><span>' + (res.seg ? 'n' : 'N') + ' = ' + res.N + '</span><span>K = ' + res.K + ' 個選項</span>' +
         '<span>λ₁ = ' + res.eigen[0].toFixed(3) + '</span><span>λ₂ = ' + res.eigen[1].toFixed(3) + '</span>' +
+        '<span>KMO = ' + (res.kmo === null ? '—' : f3(res.kmo)) + '</span>' +
         '<span class="pca-key">前兩軸解釋 ' + pct1(res.explained) + '</span></p>';
     }
     html += '</header>';
     if (res.N > 0 && res.N < SMALL_N){
       html += '<div class="notice notice-warn">此區隔僅 ' + res.N + ' 位受訪者，少於 ' + SMALL_N + '，相關係數與主成分結果不穩定，僅供參考。</div>';
     }
+    if (res.blank) html += '<div class="notice notice-info">有 ' + res.blank + ' 人整題空白，沒有作答不等於沒有選，所以不列入這個題組。</div>';
     if (res.lowItems && res.lowItems.length){
       html += '<div class="notice notice-info">下列選項全體勾選率低於 ' + minRateText() + '，未納入分析：' +
         res.lowItems.map(it => '「' + escapeHtml(it.option) + '」（' + pct1(it.overallRate) + '）').join('、') + '</div>';
@@ -2329,8 +2439,18 @@
 
     if (res.ok){
       const names = res.used.map(it => it.option);
-      /* 2. 相關係數矩陣 */
-      html += '<h4 class="pca-sub"><span class="pca-no">二</span>Pearson 相關係數矩陣</h4>';
+      /* 2. 共同考慮表 */
+      const f = focalIdx(res), fo = res.used[f], fid = 'focal-' + state.dummy.qs.findIndex(q => q.id === res.qid) + (res.seg ? '-' + res.seg.value : '');
+      html += '<h4 class="pca-sub"><span class="pca-no">二</span>共同考慮表（同時勾選）</h4>';
+      html += '<p class="focal-row"><label for="' + escapeHtml(fid) + '">' + escapeHtml(String(res.name).replace(/^[^｜]*｜/, '')) + '：選一個選項</label> <select id="' + escapeHtml(fid) + '" data-role="focal">' +
+        res.used.map((it, i) => '<option value="' + escapeHtml(it.full) + '"' + (i === f ? ' selected' : '') + '>' + escapeHtml(it.option) + '（' + it.count + ' 人）</option>').join('') + '</select></p>';
+      html += '<div class="table-scroll"><table class="pca-table"><thead><tr><th>選 ' + escapeHtml(fo.option) + ' 的 ' + fo.count + ' 人，同時選</th><th class="marg">同時選的人數</th><th class="marg">占 ' + fo.count + ' 人的比例</th><th class="marg">全體勾選率</th><th class="marg">預期人數</th></tr></thead><tbody>' +
+        coTable(res, f).map(x => '<tr><th class="rowlabel">' + escapeHtml(x.option) + '</th><td class="num">' + x.n + '</td><td class="num">' + pct1(x.p) + '</td><td class="num">' + pct1(x.all) + '</td><td class="num">' + x.exp.toFixed(1) + '</td></tr>').join('') +
+        '</tbody></table></div>';
+      html += '<p class="hint small">預期人數 = 兩個選項的勾選人數相乘 ÷ ' + res.N + '，是兩者沒有關係時會同時選的人數。勾選率高的選項本來就容易一起出現（Allenby &amp; Brazell, 2016），所以不能只看人數，要比較「比例」和「全體勾選率」。</p>';
+
+      /* 3. 相關係數矩陣 */
+      html += '<h4 class="pca-sub"><span class="pca-no">三</span>Pearson 相關係數矩陣</h4>';
       html += '<div class="table-scroll"><table class="pca-table corr-table"><thead><tr><th></th>' + names.map(n => '<th class="marg">' + escapeHtml(n) + '</th>').join('') + '</tr></thead><tbody>' +
         names.map((n, i) => '<tr><th class="rowlabel">' + escapeHtml(n) + '</th>' + names.map((m, j) => {
           if (j > i) return '<td></td>';
@@ -2344,23 +2464,38 @@
 
       /* 3. 特徵值 */
       let cum = 0;
-      html += '<h4 class="pca-sub"><span class="pca-no">三</span>特徵值與解釋變異量</h4>';
+      html += '<h4 class="pca-sub"><span class="pca-no">四</span>特徵值與解釋變異量</h4>';
       html += '<div class="table-scroll"><table class="pca-table"><thead><tr><th>主成分</th><th class="marg">特徵值 λ</th><th class="marg">解釋變異量</th><th class="marg">累積解釋變異量</th></tr></thead><tbody>' +
         res.eigen.map((e, k) => { cum += e / res.K; return '<tr' + (k < 2 ? ' class="kept"' : '') + '><th class="rowlabel">第 ' + (k + 1) + ' 主成分</th><td class="num">' + e.toFixed(3) + '</td><td class="num">' + pct1(e / res.K) + '</td><td class="num">' + pct1(cum) + '</td></tr>'; }).join('') +
         '</tbody></table></div>';
       html += '<p class="hint small">特徵值總和等於選項個數 K = ' + res.K + '；競爭圖的解釋能力為 (λ₁ + λ₂) / K = (' + res.eigen[0].toFixed(3) + ' + ' + res.eigen[1].toFixed(3) + ') / ' + res.K + ' = ' + pct1(res.explained) + '。</p>';
 
       /* 4. 負荷量 */
-      html += '<h4 class="pca-sub"><span class="pca-no">四</span>未轉軸負荷量</h4>';
-      html += '<div class="table-scroll"><table class="pca-table"><thead><tr><th>選項</th><th class="marg">第一主成分</th><th class="marg">第二主成分</th><th class="marg">勾選率</th></tr></thead><tbody>' +
-        res.used.map((it, i) => '<tr><th class="rowlabel">' + escapeHtml(it.option) + '</th><td class="num' + (Math.abs(res.loadings[i][0]) >= 0.5 ? ' strong' : '') + '">' + f3(res.loadings[i][0]) + '</td><td class="num' + (Math.abs(res.loadings[i][1]) >= 0.5 ? ' strong' : '') + '">' + f3(res.loadings[i][1]) + '</td><td class="num">' + pct1(it.rate) + '</td></tr>').join('') +
+      html += '<h4 class="pca-sub"><span class="pca-no">五</span>未轉軸負荷量與共同性</h4>';
+      html += '<div class="table-scroll"><table class="pca-table"><thead><tr><th>選項</th><th class="marg">第一主成分</th><th class="marg">第二主成分</th><th class="marg">共同性</th><th class="marg">勾選率</th></tr></thead><tbody>' +
+        res.used.map((it, i) => '<tr><th class="rowlabel">' + escapeHtml(it.option) + '</th><td class="num' + (Math.abs(res.loadings[i][0]) >= 0.5 ? ' strong' : '') + '">' + f3(res.loadings[i][0]) + '</td><td class="num' + (Math.abs(res.loadings[i][1]) >= 0.5 ? ' strong' : '') + '">' + f3(res.loadings[i][1]) + '</td><td class="num' + (res.comm[i] < LOW_COMM ? ' warn-text' : '') + '">' + f3(res.comm[i]) + '</td><td class="num">' + pct1(it.rate) + '</td></tr>').join('') +
         '</tbody></table></div>';
-      html += '<p class="hint small">負荷量 = 特徵向量 × √特徵值，即選項與主成分之間的相關係數；絕對值 ≥ .5 以粗體標示。主成分的正負方向可任意翻轉，本工具以絕對值最大的負荷量為正。</p>';
+      html += '<p class="hint small">負荷量 = 特徵向量 × √特徵值，即選項與主成分之間的相關係數；絕對值 ≥ .5 以粗體標示。主成分的正負方向可任意翻轉，本工具以絕對值最大的負荷量為正。共同性 = 兩個負荷量的平方和，表示這張圖保留了該選項多少資訊。</p>';
+      const notes = reliabilityNotes(res);
+      if (notes.length) html += '<div class="notice notice-warn"><strong>看圖前請注意：</strong>' + escapeHtml(notes.join('；')) + '。圖上的位置比較不可靠，請回到相關係數核對；仍然可以畫圖。標準依 Sarstedt &amp; Mooi（2019）。</div>';
 
       /* 5. 競爭圖 */
-      html += '<h4 class="pca-sub"><span class="pca-no">五</span><span class="fig-head" data-qid="' + escapeHtml(res.qid) + '"></span>' + escapeHtml(String(res.name).replace(/^[^｜]*｜/, '')) + '圖</h4>';
-      html += '<p class="hint small">以第一、第二主成分負荷量為座標，圓的面積與勾選率成正比（每張圖以勾選率最高的選項為最大圓），愈常被同時勾選的選項位置愈靠近。名稱可以用滑鼠拖曳調整位置，下載的圖會依調整後的位置輸出，按「還原標籤位置」可回到自動排版；滑鼠停在圓上可看到完整選項與勾選率。未納入分析的選項不畫入圖中，列在圖下方。</p>';
+      html += '<h4 class="pca-sub"><span class="pca-no">六</span><span class="fig-head" data-qid="' + escapeHtml(res.qid) + '"></span>' + escapeHtml(String(res.name).replace(/^[^｜]*｜/, '')) + '圖</h4>';
+      html += '<p class="hint small">以第一、第二主成分負荷量為座標，圓的面積與勾選率成正比（每張圖以勾選率最高的選項為最大圓），愈常被同時勾選的選項位置愈靠近。兩個軸使用相同的比例尺，整張圖可以左右或上下翻轉，意思不變。名稱可以用滑鼠拖曳調整位置，下載的圖會依調整後的位置輸出，按「還原標籤位置」可回到自動排版；滑鼠停在圓上可看到完整選項與勾選率。未納入分析的選項不畫入圖中，列在圖下方。</p>';
       html += '<figure class="map-wrap">' + buildMapSVG(res, MAP_THEME_PAGE) + '</figure>';
+
+      /* 7. 圖與相關係數核對表 */
+      html += '<h4 class="pca-sub"><span class="pca-no">七</span>圖與相關係數核對表</h4>';
+      html += '<div class="table-scroll check-scroll"><table class="pca-table"><thead><tr><th>選項配對</th><th class="marg">點距</th><th class="marg">點距名次（近到遠）</th><th class="marg">相關係數</th><th class="marg">相關名次（高到低）</th><th>共同性低於 .50 的選項</th></tr></thead><tbody>' +
+        res.pairs.map(p => '<tr><th class="rowlabel">' + escapeHtml(names[p.i] + ' 與 ' + names[p.j]) + '</th><td class="num">' + f3(p.d) + '</td><td class="num">' + p.dr + '</td><td class="num">' + f3(p.r) + '</td><td class="num">' + p.rr + '</td><td>' + escapeHtml(lowCommNames(res, [p.i, p.j]) || '—') + '</td></tr>').join('') +
+        '</tbody></table></div>';
+      html += '<p class="hint small">主成分圖用細節換取整體的看法（Allenby &amp; Brazell, 2016），所以圖上靠近的選項，相關不一定高。兩個名次差很多時，以相關係數為準。點距用上表三位小數的負荷量計算。點距多少才算近，文獻沒有門檻，本工具不自動判定。</p>';
+
+      /* 8. 階段性的策略意涵 */
+      html += '<h4 class="pca-sub"><span class="pca-no">八</span>階段性的策略意涵</h4>';
+      html += '<div class="table-scroll"><table class="pca-table strat-table"><thead><tr>' + STRAT_HEAD.map(t => '<th>' + t + '</th>').join('') + '</tr></thead><tbody>' +
+        stratRows(res).map(r => '<tr>' + r.map(t => '<td>' + escapeHtml(t) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+      html += '<p class="hint small">市場定義用來評估品牌目前的位置，並找出可以改變的地方；主成分不會說明選項靠近的原因（Allenby &amp; Brazell, 2016）。和單一選項有關的列，依第二節選的選項產生。「明顯」是指 N × r² 大於 3.84（卡方檢定 p &lt; .05，沒有做多次檢定的校正），這是本工具用來篩選的設計。</p>';
     }
 
     html += '<div class="row-actions pca-actions">' +
@@ -2570,6 +2705,7 @@
     rows.push(['題組', res.name]);
     rows.push(['區隔', res.seg ? res.seg.col + '＝' + res.seg.value : '全部受訪者']);
     rows.push([res.seg ? 'n' : 'N', res.N]);
+    if (res.blank) rows.push(['整題空白、不列入的人數', res.blank]);
     rows.push([]);
     rows.push(['一、勾選率']);
     rows.push(['原始選項', '簡稱', '勾選人數', '勾選率']);
@@ -2579,18 +2715,31 @@
     if (res.ok){
       const names = res.used.map(it => it.option);
       rows.push([]);
-      rows.push(['二、Pearson 相關係數矩陣']);
+      rows.push(['二、共同考慮表（每一個選項）']);
+      rows.push(['選了', '勾選人數', '同時選', '同時選的人數', '比例', '全體勾選率', '預期人數']);
+      res.used.forEach((a, i) => coTable(res, i).forEach(x => rows.push([a.option, a.count, x.option, x.n, Number(x.p.toFixed(4)), Number(x.all.toFixed(4)), Number(x.exp.toFixed(1))])));
+      rows.push([]);
+      rows.push(['三、Pearson 相關係數矩陣']);
       rows.push([''].concat(names));
       names.forEach((n, i) => rows.push([n].concat(res.R[i].map(v => Number(v.toFixed(4))))));
       rows.push([]);
-      rows.push(['三、特徵值與解釋變異量']);
+      rows.push(['四、特徵值與解釋變異量']);
       rows.push(['主成分', '特徵值', '解釋變異量', '累積解釋變異量']);
       let cum = 0;
       res.eigen.forEach((e, k) => { cum += e / res.K; rows.push(['第 ' + (k + 1) + ' 主成分', Number(e.toFixed(4)), Number((e / res.K).toFixed(4)), Number(cum.toFixed(4))]); });
+      rows.push(['KMO', res.kmo === null ? '不能計算' : Number(res.kmo.toFixed(4))]);
       rows.push([]);
-      rows.push(['四、未轉軸負荷量（可直接用於 Excel 泡泡圖：X = 第一主成分，Y = 第二主成分，泡泡大小 = 勾選率）']);
-      rows.push(['原始選項', '簡稱', '第一主成分', '第二主成分', '勾選率']);
-      res.used.forEach((it, i) => rows.push([it.full, it.option, Number(res.loadings[i][0].toFixed(4)), Number(res.loadings[i][1].toFixed(4)), Number(it.rate.toFixed(4))]));
+      rows.push(['五、未轉軸負荷量（可直接用於 Excel 泡泡圖：X = 第一主成分，Y = 第二主成分，泡泡大小 = 勾選率）']);
+      rows.push(['原始選項', '簡稱', '第一主成分', '第二主成分', '勾選率', '共同性']);
+      res.used.forEach((it, i) => rows.push([it.full, it.option, Number(res.loadings[i][0].toFixed(4)), Number(res.loadings[i][1].toFixed(4)), Number(it.rate.toFixed(4)), Number(res.comm[i].toFixed(4))]));
+      rows.push([]);
+      rows.push(['六、圖與相關係數核對表']);
+      rows.push(['選項', '選項', '點距', '點距名次（近到遠）', '相關係數', '相關名次（高到低）', '共同性低於 .50 的選項']);
+      res.pairs.forEach(p => rows.push([names[p.i], names[p.j], Number(p.d.toFixed(4)), p.dr, Number(p.r.toFixed(4)), p.rr, lowCommNames(res, [p.i, p.j])]));
+      rows.push([]);
+      rows.push(['七、階段性的策略意涵']);
+      rows.push(STRAT_HEAD);
+      stratRows(res).forEach(r => rows.push(r));
     }
     const lines = rows.map(r => r.map(csvEscape).join(','));
     return lines.join('\r\n');
@@ -2752,6 +2901,11 @@
     return seen;
   }
 
+  function pushStrat(L, res){
+    L.push('KMO：' + (res.kmo === null ? '不能計算' : f3(res.kmo)) + '；共同性：' + res.used.map((it, i) => it.option + ' ' + f3(res.comm[i])).join('、'));
+    L.push('階段性的策略意涵（' + STRAT_HEAD.join('｜') + '）：');
+    stratRows(res).forEach(r => L.push('  ' + r.join('｜')));
+  }
   function buildReportPrompt(res){
     const no = Math.max(1, state.dummy.qs.findIndex(q => q.id === res.qid) + 1);
     const gname = String(res.name).replace(/^[^｜]*｜/, '');
@@ -2850,37 +3004,22 @@
 '- 每一配對都要對照兩者在圖上的座落位置：依資料（D）的負荷量，說明兩者是否落在同一側、',
 '  彼此相近，或分居兩側、距離較遠。若某一選項兩個主成分的負荷量絕對值皆小於 .30，說明',
 '  它在圖上的位置不能充分反映這個相關，以相關係數為準。',
-'- 依構面說明每一配對的行銷意義：',
-'　・品牌使用：正相關表示同一批消費者共同購買，兩品牌落在同一考慮集合、彼此替代競爭；',
-'　　負相關表示兩品牌的購買者重疊少，各自擁有不同的顧客群。',
-'　・消費情境：正相關表示兩者的需求狀態相近，可整合為同一訴求；負相關表示兩者對應不同',
-'　　動機，宜分別設計訴求（選項實為利益或價值時，以「利益」或「消費價值」稱之）。',
-'　・媒體接觸：正相關表示兩媒體的受眾重疊，同時投放的額外觸及有限；負相關表示受眾互補，',
-'　　搭配投放可擴大觸及。',
-'　・通路使用：正相關表示同一群消費者同時使用兩通路；負相關表示兩通路各自涵蓋不同的',
-'　　消費者。',
+'- 說明每一配對的意義：正相關表示兩個選項比預期更常被同一批受訪者選；負相關表示比預期更少一起',
+'  被選。品牌使用構面的正相關可寫成「比較常一起被考慮」，不可寫成會搶走彼此的銷售量；負相關不可',
+'  寫成競爭激烈、各自擁有不同的顧客群或定位成功。相關不能說明原因。',
 '- |r| 小於 .10 的配對視為幾乎無關，只陳述其數值，不作行銷推論。資料（E）列出的配對',
 '  不足三組時，只寫實際列出者；若沒有任何負相關，以一句話說明所有配對皆為正相關即可。',
 '- 不重複圖形說明段落已說明的方法。',
 '',
 '【解讀與行銷意涵段落】',
 '以連貫的論述段落呈現，不要條列式清單。全段以 1～2 段、250～350 字為限，不可超過；以',
-'「從圖N可觀察到……」起始，並直接引用選項名稱與其勾選比例。本段只寫兩件事：群聚及其',
-'策略角色、各群聚的行銷策略概述；可引用相關係數段落的結論，但不重複列出',
-'相同的配對與 r 值。不寫研究限制、後續研究建議或提醒讀者之類的收尾文字。',
+'「從圖N可觀察到……」起始，並直接引用選項名稱與其勾選比例。',
 '',
 '　撰寫要求：',
-'　　(1) 群聚命名與策略角色：依負荷量座標判定群聚，替每個群聚取一個簡短、平實、能概括',
-'　　成員共同內涵的名稱，列出成員及其勾選比例，並依勾選比例與位置指出其策略角色：',
-'　　　・勾選比例高且位置獨立——「類別基本門檻」：多數人共有、與其他選項無關，為進入',
-'　　　　市場的必要條件，但不構成差異化來源；',
-'　　　・勾選比例高且彼此群聚——「主力訴求組合」：目前市場的主要競爭範圍；',
-'　　　・勾選比例低但彼此群聚——「利基區隔」：規模小但同質性高；',
-'　　　・勾選比例低且位置孤立——「邊緣待觀察」。',
-'　　　兩個成分之負荷量皆接近零的選項，代表這兩個成分未能解釋它，不賦予策略角色，也',
-'　　　不可解讀為「介於兩群之間」。',
-'　　(2) 行銷策略概述：每個群聚以一句話概述可採取的行銷方向，指出對象與訴求重點即可，',
-'　　不需寫出產品規格、通路、媒體等執行細節，也不排列優先順序。',
+'　　(1) 本圖的策略意涵是階段性的：依資料（G）的表格，寫出報表結果、現在可以說的策略意涵、還',
+'　　不能說的，以及下一步怎麼核對。不可加入表格沒有的策略，也不可把「還不能說的」寫成結論。',
+'　　(2) 群聚只描述哪些選項位置相近，並以資料（E）與（G）核對；不替群聚指定策略角色，不推測',
+'　　選項靠近的原因。共同性低於 .50 的選項，要說明它在圖上的位置比較不可靠。',
 '　　(3) 語氣與用語：以科學、中立、客觀的方式陳述，依據限於附上的數值；每一項判斷須有',
 '　　對應的勾選比例、相關係數或相對位置作為依據，不作資料無法支持的斷言。不使用修飾性',
 '　　或宣傳性用語（例如「精準觸及」「強化品牌力」「打造」「引爆」「深度連結」「極具潛力」），',
@@ -2922,6 +3061,8 @@
     L.push('- 正相關最高的配對：' + (cp.pos.length ? cp.pos.map(p => p.a + '－' + p.b + '（r = ' + apaR(p.r) + '）').join('；') : '無'));
     L.push('- 負相關最強的配對：' + (cp.neg.length ? cp.neg.map(p => p.a + '－' + p.b + '（r = ' + apaR(p.r) + '）').join('；') : '無'));
     L.push('', '（F）表圖編號：表' + no + '、圖' + no);
+    L.push('', '（G）圖的可靠程度與階段性的策略意涵：');
+    pushStrat(L, res);
     let out = L.join('\n');
     {
       /* 勾選率已在樣本結構分析說明：不寫勾選比例段落與勾選比例表，著重選項之間的關係 */
@@ -3095,25 +3236,18 @@
 '- 泡泡大小：圓圈面積與該選項的勾選率成正比。',
 '- 距離的意義：距離反映受訪者同時勾選兩個選項的程度。位置相近、落在同一側的選項常被同一批',
 '  受訪者同時勾選（正相關）；分居兩側且距離較遠的選項較少被同時勾選（負相關）。',
-'- 依構面的解讀方式：只說明本報告實際出現的構面，例如品牌使用──距離相近表示落在同一考慮集合、',
-'  彼此替代競爭，分居兩側表示各自擁有不同的顧客群；消費情境──相近表示需求狀態相近、可整合為',
-'  同一訴求，分居兩側表示對應不同動機；媒體接觸──相近表示受眾重疊、同時投放的額外觸及有限，',
-'  分居兩側表示受眾互補、搭配投放可擴大觸及；通路使用──相近表示同一群消費者同時使用，分居兩側',
-'  表示各自涵蓋不同的消費者。',
+'- 限制：圖只保留前兩個主成分的資訊，所以要回到相關係數核對；相關不能說明原因，負相關也不表示',
+'  競爭激烈、各自擁有不同的顧客群或定位成功。',
 '',
 '【各圖段落（每段約 500 字，一段）】',
 '以「如圖N所示」或「從圖N可觀察到」起始，內容依序為：',
 '1. 勾選率：只寫勾選率最高的前 3 個選項及其百分比（取到整數）；其他選項不寫百分比。',
 '2. 解釋比例：以一句話寫出前兩個主成分合計的解釋變異比例。',
-'3. 群聚與策略角色：依負荷量座標判定群聚，替每個群聚取一個簡短、平實的名稱並列出成員，依勾選',
-'   率高低與位置指出其策略角色：勾選率高且位置獨立為「類別基本門檻」（多數人共有、不構成差異化',
-'   來源）；勾選率高且彼此群聚為「主力訴求組合」（目前的主要競爭範圍）；勾選率低但彼此群聚為',
-'   「利基區隔」（規模小但同質性高）；勾選率低且位置孤立為「邊緣待觀察」。兩個主成分負荷量皆',
-'   接近零的選項，不賦予策略角色，也不可解讀為「介於兩群之間」。',
-'4. 依構面解讀距離：以首段所述的解讀方式，說明同側相近與分居兩側的選項代表什麼行銷意義。',
-'   可參考資料中的相關配對判斷哪些選項同側、哪些分居兩側，但不寫出 r 值或相關係數的數字。',
-'5. 行銷策略概述：一兩句話概述可採取的行銷方向，指出對象與訴求重點即可，不寫執行細節，',
-'   也不排列優先順序。',
+'3. 位置相近的選項：依負荷量說明哪些選項位置相近、哪些距離較遠，並以資料中的相關配對核對；',
+'   不替選項指定策略角色，不推測靠近的原因。共同性低於 .50 的選項，說明它的位置比較不可靠。',
+'4. 階段性的策略意涵：依資料所附的表格，寫出現在可以說的策略意涵與還不能說的；不可加入表格',
+'   沒有的策略，也不可把「還不能說的」寫成結論。',
+'5. 下一步：一兩句話說明要用哪個分析核對，依據同一張表格。',
 '',
 '【格式與用語提醒】',
 '- 全文使用繁體中文學術書面語，語氣嚴謹、中立、客觀；一律使用「變數」，不使用「變項」。',
@@ -3145,6 +3279,8 @@
       L.push('相關最強的配對（僅供判斷位置，報告中不寫出數字）：正相關 ' +
         (cp.pos.length ? cp.pos.map(p => p.a + '－' + p.b).join('、') : '無') + '；負相關 ' +
         (cp.neg.length ? cp.neg.map(p => p.a + '－' + p.b).join('、') : '無'));
+      if (res.blank) L.push('整題空白、不列入的人數：' + res.blank + '，本題組樣本數 ' + res.N);
+      pushStrat(L, res);
     });
     return L.join('\n');
   }
@@ -3176,12 +3312,23 @@
         const no = figNoOf(res); if (!no) return;
         const L = computeMapLayout(res);
         F[no] = { cap: '圖' + no + '　' + String(res.name).replace(/^[^｜]*｜/, '') + '競爭圖',
-          note: '註：圓的面積與勾選率成正比；座標為前兩個主成分的負荷量，兩者合計解釋 ' + pct1(res.explained) + ' 的變異；' + (res.seg ? 'n' : 'N') + ' = ' + res.N + '。',
+          note: '註：圓的面積與勾選率成正比；兩個軸使用相同的比例尺；座標為前兩個主成分的負荷量，兩者合計解釋 ' + pct1(res.explained) + ' 的變異；' + (res.seg ? 'n' : 'N') + ' = ' + res.N + '。',
           w: L.W, h: L.H, pngBlob: function(){ return mapPngBlob(res, 3); } };
       });
       return F;
     } });
   document.getElementById('pca-results').addEventListener('change', function(e){
+    const fs = e.target.closest('select[data-role="focal"]');
+    if (fs){
+      const card = fs.closest('.pca-card'), res = card && state.pcaIndex[card.dataset.key];
+      if (!res) return;
+      (state.focal = state.focal || {})[res.key] = fs.value;
+      const id = fs.id;
+      card.outerHTML = renderPcaCard(res);
+      updateFigNumbers();
+      const again = document.getElementById(id); if (again) again.focus({ preventScroll: true });
+      return;
+    }
     const cb = e.target.closest('input[data-role="rep-inc"]');
     if (!cb) return;
     if (cb.checked) delete state.reportOff[cb.dataset.qid]; else state.reportOff[cb.dataset.qid] = true;
