@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>正典相關分析</title>
+<meta name="description" content="選兩組複選題（例如品牌與使用情境），計算比例表、正典相關、負荷量與冗餘指數，畫出平面圖，並回到比例表核對。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#f5f3ee; --surface:#ffffff; --surface-2:#faf8f3; --border:#ddd7c9; --border-strong:#c7bea9;
+  --ink:#232019; --ink-soft:#655e4d; --ink-faint:#8f886f;
+  --accent:#28594f; --accent-strong:#1b4139; --accent-soft:#e1ece7; --accent-contrast:#ffffff;
+  --warn:#95591b; --warn-soft:#f6ecda; --danger:#9c3b3b; --danger-soft:#f7e6e4;
+  --good:#3c6e3f; --good-soft:#e7f0e2; --pos:#1f6b55; --neg:#a24a3a;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141612; --surface:#1c1f1a; --surface-2:#20241e; --border:#373d33; --border-strong:#4a5140;
+    --ink:#eae7dc; --ink-soft:#b7b3a1; --ink-faint:#847e69;
+    --accent:#79bda7; --accent-strong:#9bd2bf; --accent-soft:#213b34; --accent-contrast:#0c1210;
+    --warn:#dba064; --warn-soft:#3b2c19; --danger:#e08e8e; --danger-soft:#3c2320;
+    --good:#94c286; --good-soft:#25361f; --pos:#8fd0b8; --neg:#ec9d8c;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141612; --surface:#1c1f1a; --surface-2:#20241e; --border:#373d33; --border-strong:#4a5140;
+  --ink:#eae7dc; --ink-soft:#b7b3a1; --ink-faint:#847e69;
+  --accent:#79bda7; --accent-strong:#9bd2bf; --accent-soft:#213b34; --accent-contrast:#0c1210;
+  --warn:#dba064; --warn-soft:#3b2c19; --danger:#e08e8e; --danger-soft:#3c2320;
+  --good:#94c286; --good-soft:#25361f; --pos:#8fd0b8; --neg:#ec9d8c;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;font-size:15px;line-height:1.7}
+.toolbox-back{display:block;padding:10px 16px;font:500 14px/1.4 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:#ffffffcc;border-bottom:1px solid #ddd7c9}
+.toolbox-back a{color:#28594f;text-decoration:none}
+.toolbox-back a:hover{text-decoration:underline}
+@media (prefers-color-scheme:dark){.toolbox-back{background:#1c1f1acc;border-bottom-color:#373d33}.toolbox-back a{color:#79bda7}}
+main{max-width:1080px;margin:0 auto;padding:32px 16px 64px}
+.eyebrow{margin:0 0 6px;font-size:12.5px;letter-spacing:.12em;color:var(--accent);font-weight:700}
+h1{font-family:"Noto Serif TC",serif;font-size:clamp(25px,4vw,32px);margin:0 0 8px}
+.lede{margin:0 0 24px;color:var(--ink-soft);max-width:70ch}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px 22px;margin-bottom:18px}
+.panel h2{font-family:"Noto Serif TC",serif;font-size:19px;margin:0 0 6px;display:flex;align-items:center;gap:10px}
+.step{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-contrast);font-family:"Noto Sans TC",sans-serif;font-size:14px;font-weight:700}
+.hint{color:var(--ink-soft);font-size:14px;margin:0 0 12px}
+.small{font-size:13px}
+h3{font-size:15.5px;margin:18px 0 8px;color:var(--accent-strong)}
+.dropzone{display:flex;align-items:center;justify-content:center;gap:10px;min-height:90px;border:2px dashed var(--border-strong);border-radius:10px;background:var(--surface-2);cursor:pointer;padding:14px;text-align:center;color:var(--ink-soft)}
+.dropzone.drag{border-color:var(--accent);background:var(--accent-soft)}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:10px 0}
+label.inline{display:inline-flex;align-items:center;gap:6px;font-size:14px}
+select,input[type=number]{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:5px 8px}
+input[type=number]{width:72px}
+button{font:inherit;font-size:14px;border-radius:7px;padding:7px 14px;border:1px solid var(--border-strong);background:var(--surface);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-contrast);border-color:var(--accent);font-weight:700}
+button.primary:disabled,button:disabled{opacity:.45;cursor:not-allowed}
+button.ghost{padding:3px 10px;font-size:13px}
+.groups{display:grid;gap:10px}
+.grp{border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--surface-2)}
+.grp-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px}
+.grp-head strong{font-size:14.5px}
+.tag{font-size:12px;color:var(--ink-faint);border:1px solid var(--border);border-radius:999px;padding:0 8px;background:var(--surface)}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:2px 14px}
+.items label{display:flex;gap:6px;align-items:flex-start;font-size:13.5px;line-height:1.5;padding:2px 0}
+.items label input{margin-top:3px}
+.items label span.stem{color:var(--ink-faint)}
+.notice{border-radius:8px;padding:9px 13px;font-size:14px;margin:10px 0}
+.notice.warn{background:var(--warn-soft);color:var(--warn)}
+.notice.bad{background:var(--danger-soft);color:var(--danger)}
+.notice.ok{background:var(--good-soft);color:var(--good)}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 4px}
+.stat{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:8px 14px;min-width:150px}
+.stat b{display:block;font-size:19px;color:var(--accent-strong);font-variant-numeric:tabular-nums}
+.stat span{font-size:12.5px;color:var(--ink-soft)}
+.table-scroll{overflow-x:auto;margin:6px 0}
+table{border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums;min-width:100%}
+th,td{padding:5px 9px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap}
+th{background:var(--surface-2);font-weight:700;color:var(--ink-soft)}
+th.l,td.l{text-align:left;white-space:normal;min-width:120px}
+td.stemcell{color:var(--ink-soft);font-size:12.5px;max-width:340px}
+tr.kept td{background:var(--accent-soft)}
+td.dom{font-weight:700;color:var(--accent-strong);background:var(--accent-soft)}
+td.cross{font-weight:700;color:var(--warn)}
+td.neg{font-weight:700;color:var(--danger)}
+td.low{color:var(--ink-faint)}
+td.flag{color:var(--warn)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--ink-soft);margin:4px 0 0}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+svg.scree{width:100%;max-width:560px;height:auto;display:block}
+svg.scree text{font-size:11px;fill:var(--ink-soft);font-family:inherit}
+pre.prompt{white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:13px;line-height:1.7;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin:8px 0 0;max-height:420px;overflow:auto}
+details summary{cursor:pointer;font-size:13.5px;color:var(--ink-soft);margin-top:10px}
+ol.steps{margin:0 0 12px;padding-left:22px;font-size:14px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.show{opacity:1}
+.faint{color:var(--ink-faint)}
+.chartbox{border:none}
+.chartbox svg{display:block;max-width:none}
+.fa1 td.c,.fa1 th{text-align:center;vertical-align:middle;white-space:nowrap}
+.fa1 td,.fa1 th{border:1px solid var(--border-strong)}
+.fa1 td.l{white-space:normal;min-width:260px}
+.fa1 td.wrap{white-space:normal;min-width:8em;max-width:16em}
+.namepaste textarea{display:block;width:100%;box-sizing:border-box;margin:8px 0 4px;font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--warn);border-radius:6px;background:var(--surface);color:var(--ink);resize:vertical}
+.namepaste textarea:focus{outline:2px solid var(--warn);outline-offset:1px}
+.savebox{margin-top:18px;padding:12px 14px;border:1px dashed var(--border-strong);border-radius:8px;background:var(--surface-2)}
+.savebox h3{margin-top:0}
+.kit-h{margin-top:22px}
+.fa-cap{margin:8px 0 4px;font-weight:700}
+.fnames{display:grid;gap:8px;margin:8px 0}
+.fname{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:6px 12px;align-items:center;padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2)}
+.fname label{font-size:14px}
+.fname label span{display:block;font-size:12.5px;color:var(--ink-faint)}
+@media (max-width:620px){.fname{grid-template-columns:minmax(0,1fr)}}
+input[type=text]{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:6px 9px;width:100%}
+textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:8px 10px;min-height:64px;resize:vertical}
+.replybox{margin:14px 0 0;padding:10px 13px;border:1px solid var(--border);border-radius:8px;font-size:14px}
+.replybox textarea{display:block;margin:8px 0 4px;min-height:260px;line-height:1.7}
+.kpick{display:flex;flex-wrap:wrap;gap:8px}
+.kpick label{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border-strong);border-radius:8px;padding:6px 12px;cursor:pointer;font-size:14px}
+.kpick label:has(input:checked){border-color:var(--accent);background:var(--accent-soft);font-weight:700}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin:8px 0}
+.chart{border:1px solid var(--border);border-radius:10px;padding:8px 10px;background:var(--surface-2)}
+.chart p{margin:0 0 2px;font-size:13px;font-weight:700;color:var(--ink-soft)}
+svg.mini{width:100%;max-width:380px;height:auto;display:block;margin:0 auto}
+svg.mini text{font-size:11px;fill:var(--ink-soft);font-family:inherit}
+td.pos{color:var(--pos)}
+td.neg{color:var(--neg)}
+td.max{font-weight:700;background:var(--accent-soft)}
+td.up{color:var(--pos);font-weight:700}
+td.down{color:var(--neg);font-weight:700}
+td.hi{font-weight:700;color:var(--accent-strong)}
+tr.total td{font-weight:700;background:var(--surface-2)}
+tr.sigrow td.l{font-weight:700}
+.testtxt{font-family:"Noto Sans TC",sans-serif;font-weight:400;font-size:13px;color:var(--ink-faint);margin-left:10px}
+.testtxt.sig{color:var(--accent-strong);font-weight:700}
+.stage{margin:34px 0 14px;padding-top:10px;border-top:2px solid var(--border);font-family:"Noto Serif TC",serif;font-size:21px;color:var(--accent-strong)}
+.stage small{display:block;font-family:"Noto Sans TC",sans-serif;font-size:13.5px;font-weight:400;color:var(--ink-soft)}
+footer{margin-top:28px;color:var(--ink-faint);font-size:13px}
+.mv{white-space:nowrap}
+.mv button{padding:0 6px;margin-left:3px;font-size:12px}
+.fname input{max-width:420px}
+.mapwrap{border:1px solid var(--border);border-radius:10px;background:#fff;overflow:auto;padding:4px}
+.mapwrap svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.mapwrap text.lab{cursor:grab;touch-action:none;user-select:none}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}
+.pair .grp select{width:100%}
+td.ok{color:var(--good);font-weight:700}
+td.bad{color:var(--danger);font-weight:700}
+td.mid{color:var(--warn);font-weight:700}
+td.up{color:var(--pos)}td.down{color:var(--neg)}
+table.txt td{white-space:normal;text-align:left;vertical-align:top;min-width:9em}
+table.txt th{text-align:left}
+</style>
+</head>
+<body>
+<nav class="toolbox-back"><a href="../">← 回行銷研究工具箱</a></nav>
+<main>
+  <p class="eyebrow">行銷研究方法 · 統計分析</p>
+  <h1>正典相關分析</h1>
+  <p class="lede">選兩組複選題，例如「考慮過的品牌」與「使用情境」，看品牌在哪些情境競爭。工具先列出比例表與卡方檢定，再做正典相關分析，畫出平面圖，最後回到比例表核對，整理階段性的策略意涵。</p>
+
+  <section class="panel" aria-labelledby="h1s">
+    <h2 id="h1s"><span class="step">1</span>上傳資料</h2>
+    <p class="hint">請上傳<a href="../organizer/">問卷資料整理器</a>下載的 Excel 檔。工具會讀取其中的複選題，以及同一代碼的多個是非題（例如曾喝過的品牌）。</p>
+    <label class="dropzone" id="dropzone">
+      <input type="file" id="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+      <span id="dz-label">選擇或拖曳 Excel／CSV 檔案到這裡</span>
+    </label>
+    <div id="src-sum"></div>
+  </section>
+
+  <section class="panel" id="sec-pick" aria-labelledby="h2s" hidden>
+    <h2 id="h2s"><span class="step">2</span>選擇兩組複選題</h2>
+    <p class="hint">第一組通常是品牌，第二組通常是使用情境。整題沒有回答的人不列入分析。不想分析的選項可以取消勾選。</p>
+    <div class="pair">
+      <div class="grp"><label for="sel-a"><b>第一組（品牌）</b></label><select id="sel-a"></select><div class="items" id="opt-a"></div></div>
+      <div class="grp"><label for="sel-b"><b>第二組（情境）</b></label><select id="sel-b"></select><div class="items" id="opt-b"></div></div>
+    </div>
+    <div class="row">
+      <label class="inline" for="in-na">第一組的稱呼 <input type="text" id="in-na" value="品牌" style="width:8em"></label>
+      <label class="inline" for="in-nb">第二組的稱呼 <input type="text" id="in-nb" value="情境" style="width:8em"></label>
+      <label class="inline" for="sel-focal">我的品牌（選填） <select id="sel-focal"></select></label>
+    </div>
+    <div id="pick-msg"></div>
+  </section>
+
+  <div id="results" hidden>
+  <section class="panel" aria-labelledby="h3s">
+    <h2 id="h3s"><span class="step">3</span>比例表與卡方檢定</h2>
+    <p class="hint">先看比例，再做正典相關分析。每一列的分母是選了那個選項的人數；要和最上面的「全體」比較，不能只看有沒有超過一半。</p>
+    <div id="out-prop"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h4s">
+    <h2 id="h4s"><span class="step">4</span>正典相關分析</h2>
+    <div id="out-cca"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h5s">
+    <h2 id="h5s"><span class="step">5</span>平面圖與長條圖</h2>
+    <p class="hint">平面圖的橫軸是第一函數、縱軸是第二函數的正典負荷量，兩個軸使用相同的比例尺。圓點是第一組，三角形是第二組。名稱可以用滑鼠拖曳調整位置。</p>
+    <div class="row">
+      <label class="inline" for="ck-fx"><input type="checkbox" id="ck-fx"> 左右翻轉</label>
+      <label class="inline" for="ck-fy"><input type="checkbox" id="ck-fy"> 上下翻轉</label>
+      <span class="small faint">整個函數的正負號一起相反，意思不變。</span>
+    </div>
+    <div id="map-msg"></div>
+    <div class="mapwrap" id="map"></div>
+    <div class="row"><button type="button" class="primary" data-fig="1" data-act="copy">複製平面圖（貼到 Word）</button><button type="button" data-fig="1" data-act="dl">下載平面圖 PNG</button><button type="button" id="btn-lab0">還原名稱位置</button></div>
+    <h3>第一函數的正典負荷量</h3>
+    <div class="mapwrap" id="bars"></div>
+    <div class="row"><button type="button" class="primary" data-fig="2" data-act="copy">複製長條圖（貼到 Word）</button><button type="button" data-fig="2" data-act="dl">下載長條圖 PNG</button></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h6s">
+    <h2 id="h6s"><span class="step">6</span>回到比例表核對</h2>
+    <p class="hint">正典變量是整組選項的加權組合，所以圖上在同一邊，不一定有直接關係。下表列出同一個函數裡負荷量都達到標準、而且正負號相同的組合，並和比例表核對。</p>
+    <div class="row"><label class="inline" for="in-cut">負荷量的標準 <input type="number" id="in-cut" value="0.40" min="0.1" max="0.9" step="0.05"></label><span class="small faint">.40 是 Baloglu &amp; Uysal（1996）與 Wojciechowska-Solis et al.（2025）採用的標準，不是所有研究都相同。</span></div>
+    <div id="out-check"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h7s">
+    <h2 id="h7s"><span class="step">7</span>分半驗證</h2>
+    <p class="hint">把受訪者分成兩半，各做一次正典相關分析，看結果是不是相似（Hair et al., 2010）。</p>
+    <div id="out-split"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h8s">
+    <h2 id="h8s"><span class="step">8</span>階段性的策略意涵</h2>
+    <p class="hint">市場定義分析的目的是大致評估品牌目前的位置，並找出可以改變的地方（Allenby &amp; Brazell, 2016）。這一步只能決定接下來要比較誰、要查哪個情境，還不能決定廣告主題或產品規格。</p>
+    <div id="out-strat"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h9s">
+    <h2 id="h9s"><span class="step">9</span>下載與 AI 報告指令</h2>
+    <div class="row"><button type="button" id="btn-xlsx">下載 Excel（全部表格）</button><button type="button" class="primary" id="btn-copy-prompt">複製正典相關分析報告指令</button><span class="hint small" id="prompt-len" style="margin:0"></span></div>
+    <details><summary>檢視指令內容</summary><pre class="prompt" id="prompt-out"></pre></details>
+    <div class="replybox">
+      <b>貼上 AI 回覆</b>　把 AI 的完整回覆貼在下方，可以直接修改；按「下載 Word 報告」就會把表格和圖放進報告。
+      <textarea id="ai-reply" rows="14" placeholder="貼上 AI 的完整回覆"></textarea>
+      <div class="row"><button type="button" class="primary" id="btn-docx">下載 Word 報告（.docx）</button><span class="small" id="ai-reply-msg"></span></div>
+    </div>
+    <details><summary>參考文獻</summary><ul class="small">
+      <li>Allenby, G. M., &amp; Brazell, J. D. (2016). <i>Seven summits of marketing research</i>.</li>
+      <li>Baloglu, S., &amp; Uysal, M. (1996). Market segments of push and pull motivations: A canonical correlation approach. <i>International Journal of Contemporary Hospitality Management, 8</i>(3), 32–38.</li>
+      <li>Hair, J. F., Black, W. C., Babin, B. J., &amp; Anderson, R. E. (2010). Canonical correlation: A supplement to <i>Multivariate data analysis</i>.</li>
+      <li>Horton, R. L. (1979). A note on the usefulness of canonical correlation analysis in marketing research.</li>
+      <li>Esteban-Bravo, M., &amp; Vidal-Sanz, J. M. (2021). <i>Marketing research methods: Quantitative and qualitative approaches</i>.</li>
+      <li>Wojciechowska-Solis, J., et al. (2025). Factors determining buying behavior on the organic food market.</li>
+    </ul></details>
+  </section>
+  </div>
+  <footer>所有計算都在您的瀏覽器中完成，資料不會上傳。本工具不使用 AI 服務；報告由您把指令貼到自己的 AI 對話中產生。</footer>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="../docx-report.js"></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function toast(m){ const t=$("toast"); t.textContent=m; t.classList.add("show"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("show"),2200); }
+function pct1(x){ return (x*100).toFixed(1)+"%"; }
+function d3(x,k){ if (x==null||!isFinite(x)) return "—"; let t=x.toFixed(k||3); if (/^-0\.?0*$/.test(t)) t=t.slice(1); return t.replace(/^(-?)0(?=\.)/,"$1").replace("-","−"); }
+function pTxt(p){ return p<.001?"< .001":d3(p,p<.0095?4:3); }
+function pEq(p){ return p<.001?"p < .001":"p = "+pTxt(p); }
+
+const S={ file:"", headers:[], rows:[], meta:{}, summ:{}, groups:{}, vars:[], a:"", b:"", off:{}, lab:{}, R:null };
+
+/* ---------- 讀檔 ---------- */
+function readFile(file){
+  const rd=new FileReader(); S.file=file.name;
+  rd.onload=()=>{
+    try{
+      const isCsv=/\.csv$/i.test(file.name);
+      const wb=isCsv?XLSX.read(rd.result,{type:"string"}):XLSX.read(new Uint8Array(rd.result),{type:"array"});
+      load(wb);
+    }catch(e){ console.error(e); toast("無法讀取這個檔案"); }
+  };
+  if (/\.csv$/i.test(file.name)) rd.readAsText(file,"utf-8"); else rd.readAsArrayBuffer(file);
+}
+function aoaOf(wb,name){ return XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:"",raw:true,blankrows:false}); }
+function parseCodebook(aoa){
+  const hi=aoa.findIndex(r=>r.some(x=>String(x).trim()==="新欄名")&&r.some(x=>String(x).trim()==="類型"));
+  for (let i=0;i<(hi<0?aoa.length:hi);i++){ const k=String(aoa[i][0]||"").trim(); if (k&&k!=="資料整理摘要") S.summ[k]=aoa[i].slice(1); }
+  if (hi<0) return;
+  const h=aoa[hi].map(x=>String(x).trim()), ix=n=>h.indexOf(n);
+  const cN=ix("新欄名"), cT=ix("類型"), cNo=ix("原欄號"), cQ=ix("原題目"), cO=ix("原始選項"), cS=ix("簡稱");
+  for (let i=hi+1;i<aoa.length;i++){
+    const r=aoa[i], name=String(r[cN]||"").trim(); if (!name||name==="（已移除）") continue;
+    S.meta[name]={type:String(r[cT]||"").trim(), no:r[cNo], q:String(r[cQ]||"").trim(), opt:String(r[cO]||"").trim(), short:String(r[cS]||"").trim()};
+  }
+}
+
+
+function load(wb){
+  const dn=wb.SheetNames.includes("資料")?"資料":wb.SheetNames[0];
+  const aoa=aoaOf(wb,dn); if (!aoa.length){ toast("資料工作表沒有內容"); return; }
+  S.headers=aoa[0].map(h=>String(h).trim()); S.rows=aoa.slice(1).filter(r=>r.some(v=>String(v).trim()!==""));
+  S.meta={}; S.summ={}; S.groups={}; S.off={}; S.lab={}; S.R=null;
+  if (wb.SheetNames.includes("欄名對照表")) parseCodebook(aoaOf(wb,"欄名對照表"));
+  if (wb.SheetNames.includes("題組")) aoaOf(wb,"題組").slice(1).forEach(r=>{ const c=String(r[0]||"").trim(), n=String(r[1]||"").trim(); if (c&&n) S.groups[c]=n; });
+  buildVars();
+  /* 欄名只有代碼（例如 Q23）時，改用題目「」裡的名稱當作選項名稱 */
+  S.vars.forEach(v=>{ if (v.kind==="mc") v.cols.forEach(c=>{ const h=S.headers[c.ci], m=S.meta[h], z=/^[A-Za-z]+\d+$/.test(c.label)&&m&&/[「『](.+?)[」』]/.exec(m.q||""); if (z) c.label=z[1]; }); });
+  const G=S.vars.filter(v=>v.kind==="mc"&&v.cols.length>=2);
+  $("dz-label").textContent="已載入："+S.file;
+  $("src-sum").innerHTML='<div class="notice '+(G.length>=2?"ok":"bad")+'">讀取 '+S.rows.length+' 筆資料，找到 '+G.length+' 組複選題。'+(G.length<2?"至少要有兩組複選題，才能做正典相關分析。":"")+(S.summ["模擬資料筆數"]?" 此檔含模擬資料，僅供課堂練習。":"")+'</div>';
+  $("sec-pick").hidden=G.length<2; $("results").hidden=true; if (G.length<2) return;
+  const T=v=>v.title+" "+(v.q||"");
+  const b=G.find(v=>/情境|場合|時機|時候/.test(T(v)))||G[1];
+  const a=G.find(v=>v!==b&&/考慮/.test(T(v)))||G.find(v=>v!==b&&/品牌|車款|喝過|買過|用過|使用過/.test(T(v)))||G.find(v=>v!==b);
+  S.a=a.key; S.b=b.key;
+  $("in-na").value=/車/.test(T(a))?"車款":"品牌"; $("in-nb").value=/情境|場合|時機|時候/.test(T(b))?"情境":"選項";
+  [["sel-a",S.a],["sel-b",S.b]].forEach(([id,k])=>{ $(id).innerHTML=G.map(v=>'<option value="'+esc(v.key)+'"'+(v.key===k?" selected":"")+'>'+esc(v.title)+'（'+v.cols.length+' 項）</option>').join(""); });
+  renderOpts(); run();
+}
+/* ---------- 變數分類 ---------- */
+function numOf(v){ if (v===""||v==null) return null; const x=Number(v); return isFinite(x)?x:null; }
+function prefixOf(n){ const m=/^([A-Za-z]+)(?=\d|_)/.exec(n); return m?m[1]:null; }
+/* 複選題欄名「代碼_選項」的代碼取底線前的全部文字（B1_省油 的代碼是 B1，不是 B） */
+function codeOf(n){ const m=/^([A-Za-z][A-Za-z0-9]*)_/.exec(n); return m?m[1]:prefixOf(n); }
+function buildVars(){
+  const V=[], mcMap=new Map(); let lastOther=-1;
+  S.headers.forEach((h,ci)=>{
+    if (!h||/^id$/i.test(h)) return;
+    const m=S.meta[h], vals=S.rows.map(r=>r[ci]), filled=vals.filter(v=>String(v).trim()!=="");
+    let type=m?m.type:null;
+    if (!type){
+      const nums=filled.map(numOf);
+      if (filled.length&&nums.every(x=>x===0||x===1)) type="0／1 欄";
+      else if (filled.length&&nums.every(x=>x!==null)) type="數值／量表";
+      else { const u=new Set(filled.map(v=>String(v).trim())); type=u.size<=15?"單選題":"文字"; }
+    }
+    const hide=h==="資料來源"||(m&&m.q==="資料來源");
+    const title=(/^[A-Za-z]+\d+$/.test(h)&&m&&m.q)?m.q:h;
+    if (type==="文字"||type==="id"||hide){ if (type==="文字") lastOther=Math.max(lastOther,ci); return; }
+    if (type==="數值／量表"){ lastOther=Math.max(lastOther,ci); return; } /* 量表題留給因素分析，不列入 */
+    if (type==="複選題選項"||type==="0／1 欄") lastOther=Math.max(lastOther,ci);
+    if (type==="複選題選項"||type==="0／1 欄"){
+      const key=(m&&m.q&&type==="複選題選項")?"mc:"+m.q:"mc:"+(codeOf(h)||"__bin");
+      if (!mcMap.has(key)){ const pf=codeOf(h); const g={key,kind:"mc",cols:[],excl:[],title:String((pf&&S.groups[pf])||(m&&m.q)||(pf?"代碼 "+pf:"其他 0／1 欄")).replace(/[（(]\s*可?複選\s*[)）]/g,"").trim(),q:m?m.q:"",order:ci}; mcMap.set(key,g); V.push(g); }
+      const lab=(m&&(m.short||m.opt))||optLabel(h);
+      if (isNoneOpt(lab)||isNoneOpt(m&&m.opt)) { const g=mcMap.get(key); if (!g.excl.includes(lab)) g.excl.push(lab); (g.exclCi=g.exclCi||[]).push(ci); } else mcMap.get(key).cols.push({ci,label:lab});
+      return;
+    }
+    if (type==="是非題") V.push({key:"yn:"+h,kind:"yn",ci,title,q:m?m.q:"",order:ci,hide});
+    else if (type==="數值／量表") V.push({key:"num:"+h,kind:"num",ci,title,q:m?m.q:"",order:ci,hide});
+    else V.push({key:"cat:"+h,kind:"cat",ci,title,q:m?m.q:"",order:ci,hide});
+  });
+  /* 同一代碼的多個是非題（例如 B1原萃、B2純喫茶：曾喝過的品牌）視為一個題組，比照複選題製表 */
+  const YES=/^(是|有|yes|y|1)$/i, YN=/^(是|否|有|沒有|無|yes|no|y|n|0|1)$/i;
+  const isYN=v=>v.kind==="yn"||(v.kind==="cat"&&(()=>{ const vals=new Set(S.rows.map(r=>String(r[v.ci]==null?"":r[v.ci]).trim()).filter(x=>x!=="")); return vals.size>0&&vals.size<=2&&[...vals].every(x=>YN.test(x)); })());
+  const byPf=new Map(); V.filter(isYN).forEach(v=>{ const pf=prefixOf(S.headers[v.ci]); if (pf){ if (!byPf.has(pf)) byPf.set(pf,[]); byPf.get(pf).push(v); } });
+  byPf.forEach((L,pf)=>{ if (L.length<2) return;
+    const g={key:"mc:yn:"+pf,kind:"mc",cols:L.map(v=>({ci:v.ci,label:(S.meta[S.headers[v.ci]]&&(S.meta[S.headers[v.ci]].short||S.meta[S.headers[v.ci]].opt))||optLabel(S.headers[v.ci])})),title:S.groups[pf]||ynTitle(L)||("代碼 "+pf),q:"",order:L[0].order,yn:true};
+    L.forEach(v=>V.splice(V.indexOf(v),1)); V.push(g); lastOther=Math.max(lastOther,...L.map(v=>v.ci)); });
+  /* 正式問卷的最後一部分為人口統計變數：位於最後一個量表題或複選題之後的單選題、是非題歸入人口統計變數；其餘歸入消費行為 */
+  V.forEach(v=>{ if (v.kind==="cat"||v.kind==="yn") v.auto=v.ci>lastOther?"demo":"behav"; });
+  if (!V.some(v=>v.auto==="demo")) V.forEach(v=>{ if (v.auto) v.auto=DEMO_RE.test(v.title+" "+(v.q||""))?"demo":"behav"; });
+  S.vars=V.filter(v=>v.kind!=="mc"||v.cols.length).sort((a,b)=>a.order-b.order);
+}
+/* 複選題的「以上皆非」「以上皆無」「以上皆不符合」「以上都不是」「其他」類選項不列入分析 */
+const NONE_OPT_RE=/^[\s□☐•\-－\d.．、]*(以上(?:皆|都|均|全)(?:非|無|沒|不)|其他(?=$|[\s（(:：_\-－、,，．.]))/;
+function isNoneOpt(t){ return !!t&&NONE_OPT_RE.test(String(t)); }
+const DEMO_RE=/性別|年齡|年紀|年級|學院|科系|系所|職業|職務|工作|行業|所得|收入|薪資|月薪|零用錢|可支配|學歷|教育|居住|住在|地區|縣市|婚姻|家庭|子女|小孩|身分|宗教|出生/;
+/* 同代碼是非題的題組名稱：取各題題目的共同部分，例如「您曾經喝過「原萃」包裝綠茶嗎？」→「曾經喝過的包裝綠茶」 */
+function ynTitle(L){ const q=L.map(v=>String(v.q||"").replace(/^\s*\d+\s*[.．、]\s*/,"")); if (!q[0]) return ""; const m=/^(?:您|你)?(.*?)[「『].*?[」』](.*?)[嗎？?]*$/.exec(q[0]); return m?(m[1]+"的"+m[2]).replace(/^的|的$/g,""):""; }
+function optLabel(n){ return String(n).replace(/^[A-Za-z]+\d*[\s_\-－—．.、:：]*/,"")||n; }
+
+
+function grp(k){ return S.vars.find(v=>v.key===k); }
+function names(){ return [($("in-na").value||"").trim()||"品牌",($("in-nb").value||"").trim()||"情境"]; }
+
+/* ---------- 矩陣與機率 ---------- */
+function eigSym(A){
+  const n=A.length, a=A.map(r=>r.slice()), v=A.map((_,i)=>A.map((_,j)=>i===j?1:0));
+  for (let s=0;s<100;s++){ let off=0; for (let p=0;p<n;p++) for (let q=p+1;q<n;q++) off+=a[p][q]*a[p][q]; if (off<1e-24) break;
+    for (let p=0;p<n;p++) for (let q=p+1;q<n;q++){ if (Math.abs(a[p][q])<1e-16) continue;
+      const th=(a[q][q]-a[p][p])/(2*a[p][q]), t=(th>=0?1:-1)/(Math.abs(th)+Math.sqrt(th*th+1)), c=1/Math.sqrt(t*t+1), z=t*c;
+      for (let k=0;k<n;k++){ const x=a[k][p], y=a[k][q]; a[k][p]=c*x-z*y; a[k][q]=z*x+c*y; }
+      for (let k=0;k<n;k++){ const x=a[p][k], y=a[q][k]; a[p][k]=c*x-z*y; a[q][k]=z*x+c*y; }
+      for (let k=0;k<n;k++){ const x=v[k][p], y=v[k][q]; v[k][p]=c*x-z*y; v[k][q]=z*x+c*y; } } }
+  return A.map((_,i)=>({l:a[i][i],v:v.map(r=>r[i])})).sort((x,y)=>y.l-x.l);
+}
+const mul=(A,B)=>A.map(r=>B[0].map((_,j)=>r.reduce((s,x,k)=>s+x*B[k][j],0)));
+const tr=A=>A[0].map((_,j)=>A.map(r=>r[j]));
+function invSqrt(A){ const E=eigSym(A); if (E[E.length-1].l<1e-8) return null; return A.map((_,i)=>A.map((_,j)=>E.reduce((s,e)=>s+e.v[i]*e.v[j]/Math.sqrt(e.l),0))); }
+function lgam(x){ const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,.001208650973866179,-.000005395239384953]; let y=x, t=x+5.5; t-=(x+.5)*Math.log(t); let s=1.000000000190015; c.forEach(k=>{ s+=k/++y; }); return -t+Math.log(2.5066282746310005*s/x); }
+function betaI(a,b,x){ /* 正規化不完全 Beta 函數（連分數） */
+  if (x<=0) return 0; if (x>=1) return 1;
+  const f=Math.exp(lgam(a+b)-lgam(a)-lgam(b)+a*Math.log(x)+b*Math.log(1-x));
+  const cf=(a,b,x)=>{ const T=1e-300; let c=1, d=1-(a+b)*x/(a+1); if (Math.abs(d)<T) d=T; d=1/d; let h=d;
+    for (let m=1;m<=500;m++){ const m2=2*m; let q=m*(b-m)*x/((a-1+m2)*(a+m2)); d=1+q*d; if (Math.abs(d)<T) d=T; c=1+q/c; if (Math.abs(c)<T) c=T; d=1/d; h*=d*c;
+      q=-(a+m)*(a+b+m)*x/((a+m2)*(a+1+m2)); d=1+q*d; if (Math.abs(d)<T) d=T; c=1+q/c; if (Math.abs(c)<T) c=T; d=1/d; const e=d*c; h*=e; if (Math.abs(e-1)<1e-14) break; } return h; };
+  return x<(a+1)/(a+b+2)?f*cf(a,b,x)/a:1-f*cf(b,a,1-x)/b;
+}
+const pF=(F,d1,d2)=>F<=0?1:betaI(d2/2,d1/2,d2/(d2+d1*F));
+function pChi1(x){ /* 自由度 1：等於 t 分配自由度趨近無限大，用不完全 Gamma(1/2) */
+  const z=x/2; if (z<=0) return 1; const g=Math.log(Math.PI)/2;
+  if (z<1.5){ let s=2, t=2; for (let n=1;n<200;n++){ t*=z/(.5+n); s+=t; if (t<s*1e-16) break; } return 1-s*Math.exp(-z+.5*Math.log(z)-g); }
+  let b=z+.5, c=1e300, d=1/b, h=d; for (let i=1;i<300;i++){ const an=-i*(i-.5); b+=2; d=an*d+b; if (Math.abs(d)<1e-300) d=1e-300; c=b+an/c; if (Math.abs(c)<1e-300) c=1e-300; d=1/d; const e=d*c; h*=e; if (Math.abs(e-1)<1e-15) break; }
+  return Math.exp(-z+.5*Math.log(z)-g)*h;
+}
+
+/* ---------- 正典相關 ---------- */
+function corr(M){ const n=M.length, k=M[0].length, m=M[0].map((_,j)=>M.reduce((s,r)=>s+r[j],0)/n);
+  const C=m.map((_,i)=>m.map((_,j)=>M.reduce((s,r)=>s+(r[i]-m[i])*(r[j]-m[j]),0))); return C.map((r,i)=>r.map((x,j)=>x/Math.sqrt(C[i][i]*C[j][j]))); }
+function cca(X,Y){
+  const n=X.length, p=X[0].length, q=Y[0].length, R=corr(X.map((r,i)=>r.concat(Y[i])));
+  if (R.some(r=>r.some(x=>!isFinite(x)))) return null;
+  const Rx=R.slice(0,p).map(r=>r.slice(0,p)), Ry=R.slice(p).map(r=>r.slice(p)), Rxy=R.slice(0,p).map(r=>r.slice(p));
+  const A=invSqrt(Rx), B=invSqrt(Ry); if (!A||!B||n<=p+q+1) return null;
+  const K=mul(mul(A,Rxy),B), m=Math.min(p,q), E=eigSym(p<=q?mul(K,tr(K)):mul(tr(K),K)).slice(0,m);
+  const rc=E.map(e=>Math.sqrt(Math.min(Math.max(e.l,0),1)));
+  /* 負荷量：Lx = Rx·A·U，Ly = Ry·B·V */
+  const U=[], V=[];
+  E.forEach((e,k)=>{ const o=e.v, w=(p<=q?mul(tr(K),o.map(x=>[x])):mul(K,o.map(x=>[x]))).map(r=>r[0]), h=Math.sqrt(w.reduce((s,x)=>s+x*x,0)), z=w.map(x=>h>1e-12?x/h:0); if (p<=q){ U.push(o); V.push(z); } else { U.push(z); V.push(o); } });
+  const Lx=mul(mul(Rx,A),tr(U)), Ly=mul(mul(Ry,B),tr(V));
+  for (let k=0;k<m;k++) if (Lx.reduce((s,r)=>s+r[k],0)<0){ Lx.forEach(r=>{ r[k]=-r[k]; }); Ly.forEach(r=>{ r[k]=-r[k]; }); }
+  const tests=rc.map((_,k)=>{ const a=p-k, b=q-k, lam=rc.slice(k).reduce((s,r)=>s*(1-r*r),1), w=n-1-(p+q+1)/2, den=a*a+b*b-5, t=den>0?Math.sqrt((a*a*b*b-4)/den):1, d1=a*b, d2=w*t-a*b/2+1, L=Math.pow(lam,1/t), F=(1-L)/L*d2/d1; return {from:k+1,lam,F,d1,d2,p:pF(F,d1,d2)}; });
+  let keep=0; while (keep<m&&tests[keep].p<.05) keep++;
+  const ms=(L,k)=>L.reduce((s,r)=>s+r[k]*r[k],0)/L.length;
+  const red=rc.map((r,k)=>({vx:ms(Lx,k),vy:ms(Ly,k),x:ms(Lx,k)*r*r,y:ms(Ly,k)*r*r}));
+  return {n,p,q,m,rc,Lx,Ly,tests,keep,red,Rxy};
+}
+
+/* ---------- 計算 ---------- */
+const isYes=v=>{ const t=String(v==null?"":v).trim(); return t==="1"||/^(是|有|yes|y)$/i.test(t)?1:0; };
+const filled=v=>String(v==null?"":v).trim()!=="";
+function data(){
+  const a=grp(S.a), b=grp(S.b), use=g=>g.cols.filter(c=>!S.off[g.key+"|"+c.ci]), ans=(r,g)=>g.cols.some(c=>filled(r[c.ci]))||(g.exclCi||[]).some(ci=>filled(r[ci]));
+  const keep=S.rows.map((r,i)=>i).filter(i=>ans(S.rows[i],a)&&ans(S.rows[i],b));
+  const cut=[]; const cols=g=>use(g).filter(c=>{ const f=keep.reduce((s,i)=>s+isYes(S.rows[i][c.ci]),0), ok=f>0&&f<keep.length; if (!ok) cut.push(c.label); return ok; });
+  const ca=cols(a), cb=cols(b), M=c=>keep.map(i=>c.map(x=>isYes(S.rows[i][x.ci])));
+  const idc=S.headers.findIndex(h=>/^id$/i.test(h)), ids=keep.map(i=>idc>=0?Number(S.rows[i][idc]):NaN), byId=ids.every(x=>Number.isInteger(x));
+  return {a,b,A:ca.map(c=>c.label),B:cb.map(c=>c.label),X:M(ca),Y:M(cb),n:keep.length,drop:S.rows.length-keep.length,cut,odd:keep.map((_,k)=>(byId?ids[k]:k+1)%2!==0),byId};
+}
+function run(){
+  const same=S.a===S.b, D=same?null:data();
+  let msg="";
+  if (same) msg='<div class="notice bad">兩組選到同一題，請改選另一組。</div>';
+  else {
+    if (D.drop) msg+='<div class="notice warn">有 '+D.drop+' 人整題沒有回答，不列入分析。</div>';
+    if (D.cut.length) msg+='<div class="notice warn">「'+D.cut.map(esc).join("」「")+'」全部的人都選或都沒選，不能計算相關，已排除。</div>';
+    const ex=[...(D.a.excl||[]),...(D.b.excl||[])]; if (ex.length) msg+='<div class="notice warn">「'+ex.map(esc).join("」「")+'」不是具體的選項，不列入分析。</div>';
+    if (D.A.length<2||D.B.length<2) msg+='<div class="notice bad">每一組至少要有兩個選項。</div>';
+  }
+  let R=null;
+  if (!same&&D.A.length>1&&D.B.length>1){ const c=cca(D.X,D.Y); if (!c) msg+='<div class="notice bad">無法計算：人數太少，或有選項可以由其他選項完全推算。請取消勾選一些選項。</div>'; else R=analyse(D,c); }
+  $("pick-msg").innerHTML=msg; S.R=R; $("results").hidden=!R;
+  const f=$("sel-focal"), old=f.value; f.innerHTML='<option value="">不指定</option>'+(D?D.A:[]).map(t=>'<option'+(t===old?" selected":"")+'>'+esc(t)+'</option>').join("");
+  if (R) renderAll();
+}
+function analyse(D,c){
+  const n=D.n, na=D.A.map((_,i)=>D.X.reduce((s,r)=>s+r[i],0)), nb=D.B.map((_,j)=>D.Y.reduce((s,r)=>s+r[j],0));
+  const T=D.A.length*D.B.length, bon=.05/T;
+  const cell=D.A.map((_,i)=>D.B.map((_,j)=>{ const o=D.X.reduce((s,r,k)=>s+r[i]*D.Y[k][j],0), r=c.Rxy[i][j], x2=n*r*r, p=pChi1(x2), P=o/na[i], all=nb[j]/n; return {o,P,all,diff:P-all,r,x2,p,sig:p<bon}; }));
+  const half=[true,false].map(z=>{ const X=D.X.filter((_,k)=>D.odd[k]===z), Y=D.Y.filter((_,k)=>D.odd[k]===z); return {n:X.length,c:X.length?cca(X,Y):null}; });
+  return {D,c,n,na,nb,T,bon,cell,half};
+}
+function flip(R){ const fx=$("ck-fx").checked?-1:1, fy=$("ck-fy").checked?-1:1, g=k=>k===0?fx:k===1?fy:1; return {x:(i,k)=>R.c.Lx[i][k]*g(k),y:(j,k)=>R.c.Ly[j][k]*g(k)}; }
+function cutv(){ const v=Number($("in-cut").value); return v>0&&v<1?v:.4; }
+function checks(R){
+  const L=flip(R), t=cutv(), K=Math.max(1,R.c.keep), out=[];
+  for (let k=0;k<K;k++) R.D.A.forEach((a,i)=>R.D.B.forEach((b,j)=>{ const x=L.x(i,k), y=L.y(j,k); if (Math.abs(x)<t||Math.abs(y)<t||x*y<=0) return;
+    const c=R.cell[i][j], est=R.c.rc.slice(0,2).reduce((s,r,z)=>s+r*R.c.Lx[i][z]*R.c.Ly[j][z],0);
+    const v=c.diff<=0?"bad":c.sig?"ok":"mid"; out.push({k,i,j,a,b,c,est,v,txt:v==="ok"?"一致":v==="bad"?"不一致，不能寫進結論":c.p<.05?"方向一致，沒有通過校正":"方向一致，差別不顯著"}); }));
+  return out;
+}
+
+/* ---------- 表格資料（畫面、Word、Excel 共用） ---------- */
+const TB={
+  prop:R=>[[names()[0]+"（人數）"].concat(R.D.B)].concat([["全體（"+R.n+" 人）"].concat(R.nb.map(x=>pct1(x/R.n)))],R.D.A.map((a,i)=>[a+"（"+R.na[i]+" 人）"].concat(R.cell[i].map(c=>pct1(c.P)+(c.sig?"*":""))))),
+  rc:R=>[["函數","正典相關係數","平方","逐步檢定","Wilks' λ","F（自由度）","p"]].concat(R.c.rc.map((r,k)=>{ const t=R.c.tests[k]; return [String(k+1),d3(r),d3(r*r),k+1<R.c.m?"第 "+(k+1)+" 至 "+R.c.m+" 個函數":"第 "+R.c.m+" 個函數",d3(t.lam),t.F.toFixed(2)+"（"+t.d1+", "+t.d2.toFixed(1)+"）",pTxt(t.p)]; })),
+  load:R=>{ const L=flip(R), K=Math.min(2,R.c.m), h=["組別","選項"]; for (let k=0;k<K;k++) h.push("第"+"一二"[k]+"函數負荷量","第"+"一二"[k]+"函數交叉負荷量"); const [a,b]=names();
+    const row=(g,t,f,i)=>{ const r=[g,t]; for (let k=0;k<K;k++){ const x=f(i,k); r.push(d3(x),d3(x*R.c.rc[k])); } return r; };
+    return [h].concat(R.D.A.map((t,i)=>row(a,t,L.x,i)),R.D.B.map((t,j)=>row(b,t,L.y,j))); },
+  red:R=>{ const [a,b]=names(), K=Math.min(2,R.c.m), o=[["函數","組別","負荷量平方的平均","正典相關係數的平方","冗餘指數"]]; let sx=0, sy=0;
+    for (let k=0;k<K;k++){ const r=R.c.red[k], s=d3(R.c.rc[k]**2); sx+=r.x; sy+=r.y; o.push([String(k+1),a,d3(r.vx),s,pct1(r.x)],[String(k+1),b,d3(r.vy),s,pct1(r.y)]); }
+    if (K>1) o.push(["合計",a,"","",pct1(sx)],["合計",b,"","",pct1(sy)]); return o; },
+  chk:R=>[["函數",names()[0],names()[1],"比例","全體","差（百分點）","p","兩個函數估計的相關","實際的相關","核對結果"]].concat(checks(R).map(x=>[String(x.k+1),x.a,x.b,pct1(x.c.P),pct1(x.c.all),(Math.abs(x.c.diff)<.0005?"":x.c.diff>0?"+":"−")+Math.abs(x.c.diff*100).toFixed(1),pTxt(x.c.p),d3(x.est),d3(x.c.r),x.txt])),
+  split:R=>{ const o=[["樣本","人數"]], K=Math.min(2,R.c.m); for (let k=0;k<K;k++) o[0].push("第"+"一二"[k]+"個正典相關","p","主要負荷量方向相同");
+    [["全體",{n:R.n,c:R.c}],[R.D.byId?"編號奇數":"奇數列",R.half[0]],[R.D.byId?"編號偶數":"偶數列",R.half[1]]].forEach(([t,h],z)=>{ const r=[t,String(h.n)]; for (let k=0;k<K;k++) h.c?r.push(d3(h.c.rc[k]),pTxt(h.c.tests[k].p),z?agree(R.c,h.c,k):"—"):r.push("無法計算","—","—"); o.push(r); }); return o; },
+  strat:R=>[["報表結果","現在可以說的策略意涵","還不能說的","下一步怎麼核對"]].concat(strat(R))
+};
+/* 分半樣本：全體負荷量達到標準的選項，正負號相同的個數（整個函數可以一起翻轉） */
+function agree(c,h,k){ const t=cutv(), P=[]; c.Lx.forEach((r,i)=>{ if (Math.abs(r[k])>=t) P.push(r[k]*h.Lx[i][k]); }); c.Ly.forEach((r,j)=>{ if (Math.abs(r[k])>=t) P.push(r[k]*h.Ly[j][k]); }); if (!P.length) return "—"; const s=P.filter(x=>x>0).length; return Math.max(s,P.length-s)+"／"+P.length; }
+const jz=a=>a.length<2?(a[0]||""):a.slice(0,-1).join("、")+"與"+a[a.length-1];
+function strat(R){
+  const [na,nb]=names(), C=checks(R), out=[], foc=$("sel-focal").value, K1=C.filter(x=>x.k===0);
+  const okBy=new Map(); C.filter(x=>x.v==="ok").forEach(x=>{ if (!okBy.has(x.b)) okBy.set(x.b,[]); const L=okBy.get(x.b); if (!L.includes(x.a)) L.push(x.a); });
+  const by=new Map(); okBy.forEach((A,b)=>{ const k=A.slice().sort().join("|"); if (!by.has(k)) by.set(k,{A,B:[]}); by.get(k).B.push(b); });
+  by.forEach(({A,B})=>{ const t="選 "+jz(A)+" 的人，選"+jz(B.map(b=>b+"（"+A.map(a=>pct1(R.cell[R.D.A.indexOf(a)][R.D.B.indexOf(b)].P)).join("、")+"，全體 "+pct1(R.nb[R.D.B.indexOf(b)]/R.n)+"）"))+"的比例比較高，通過 Bonferroni 校正";
+    out.push([t,A.length>1?"比較 "+jz(A)+" 時，可以先看「"+B.join("」「")+"」":"研究 "+A[0]+" 時，可以先看「"+B.join("」「")+"」",A.length>1?"這些"+na+"會因為這個"+nb+"而賣得更好":"受訪者選 "+A[0]+" 的原因就是「"+B.join("」「")+"」","用知覺定位分析比較受訪者怎麼看這些"+na+"的特質"]); });
+  if (foc){ const i=R.D.A.indexOf(foc); if (i>=0){ const up=R.cell[i].map((c,j)=>({c,j})).filter(z=>z.c.diff>0&&z.c.p<.05).sort((x,y)=>x.c.p-y.c.p);
+    if (!up.length) out.push(["選 "+foc+" 的人，沒有任何"+nb+"的比例明顯高於全體","這份資料看不出 "+foc+" 有特別的"+nb,foc+" 的定位不清楚，或市場上有空缺","用知覺定位分析比較"+na+"特質，再決定要和誰比較"]);
+    up.forEach(z=>{ const riv=R.D.A.map((a,k)=>({a,k})).filter(o=>o.k!==i&&R.cell[o.k][z.j].diff>0&&R.cell[o.k][z.j].p<.05).sort((x,y)=>R.cell[y.k][z.j].P-R.cell[x.k][z.j].P);
+      out.push(["我的品牌："+foc+" 選"+R.D.B[z.j]+"的比例是 "+pct1(z.c.P)+"（全體 "+pct1(z.c.all)+"），"+pEq(z.c.p)+(z.c.sig?"，通過校正":"，沒有通過校正")+(riv.length?"；"+riv.map(o=>o.a+" 是 "+pct1(R.cell[o.k][z.j].P)).join("、"):""),(riv.length?R.D.B[z.j]+"是 "+foc+" 可以和 "+jz(riv.map(o=>o.a))+" 比較的"+nb:R.D.B[z.j]+"是 "+foc+" 可以先研究的"+nb)+(z.c.sig?"":"，先列為要查證的方向"),R.D.B[z.j]+"就是 "+foc+" 的廣告主題","用另一份資料再檢定一次，並比較"+na+"在這個"+nb+"的評價"]); }); 
+    const lo=R.cell[i].map((c,j)=>({c,j})).filter(z=>z.c.diff<0&&z.c.p<.05).sort((x,y)=>x.c.p-y.c.p);
+    if (lo.length) out.push(["我的品牌：選 "+foc+" 的人，"+lo.map(z=>"選"+R.D.B[z.j]+"的只有 "+pct1(z.c.P)+"（全體 "+pct1(z.c.all)+"，"+pEq(z.c.p)+(z.c.sig?"，通過校正":"，沒有通過校正")+"）").join("、"),"「"+lo.map(z=>R.D.B[z.j]).join("」「")+"」比較少和 "+foc+" 一起被選，先不列為優先比較的"+nb,foc+" 不適合這些"+nb+"，或 "+foc+" 的定位不清楚","詢問受訪者在這些"+nb+"不考慮 "+foc+" 的原因，並比較"+na+"特質的評價"]); } }
+  const bad=C.filter(x=>x.v==="bad"); if (bad.length) out.push([[...new Set(bad.map(x=>"「"+x.a+" 和"+x.b+"」"))].join("")+"在圖上同一邊，但是比例沒有高於全體","不寫進結論","圖上靠近，所以有直接關係","以比例表與卡方檢定為準"]);
+  if (R.c.keep===0) out.push(["第一個正典函數不顯著（"+pEq(R.c.tests[0].p)+"）","這份資料看不出"+na+"和"+nb+"的整體關係","兩組完全沒有關係","增加樣本數，或檢查題目與選項"]);
+  else if (R.c.m>1){ const r=R.c.red[1], h=R.half.some(z=>!z.c||z.c.tests[1].p>=.05); if (R.c.keep<2||r.x<.02||r.y<.02||h) out.push(["第二函數："+[R.c.keep<2?"不顯著（"+pEq(R.c.tests[1].p)+"）":"",r.x<.02||r.y<.02?"冗餘指數是 "+pct1(r.x)+" 與 "+pct1(r.y):"",h?"在分半樣本中不是兩半都顯著":""].filter(Boolean).join("，"),"平面圖的上下位置只當作參考","上下距離近，就代表彼此競爭","先看左右，再回到比例表核對"]); }
+  const K=Math.max(1,Math.min(2,R.c.keep)), sx=R.c.red.slice(0,K).reduce((s,r)=>s+r.x,0);
+  out.push([nb+"只能解釋 "+pct1(sx)+" 的"+na+"選擇差別",nb+"要和其他資料一起看","只要換"+nb+"，受訪者就會換"+na,"分析消費動機（因素分析、市場區隔分析）；要看價格與產品屬性的影響，用聯合分析"]);
+  return out;
+}
+
+/* ---------- 圖 ---------- */
+const FONT="font-family=\"'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif\"";
+const tw=(t,fs)=>[...String(t)].reduce((a,c)=>a+(/[\x00-\xff]/.test(c)?.58:1),0)*fs;
+function points(R){ const L=flip(R), two=R.c.m>1; return R.D.A.map((t,i)=>({t,g:0,x:L.x(i,0),y:two?L.x(i,1):0})).concat(R.D.B.map((t,j)=>({t,g:1,x:L.y(j,0),y:two?L.y(j,1):0}))); }
+const MAP={W:660,l:62,t:16,s:570,M:1};
+function mapSVG(R){
+  const P=points(R), mx=Math.max(...P.map(p=>Math.max(Math.abs(p.x),Math.abs(p.y)))), M=Math.min(1,Math.ceil((mx+.08)*10)/10), {W,l,t,s}=MAP, cx=v=>l+s/2+v/M*s/2, cy=v=>t+s/2-v/M*s/2, fs=14, H=t+s+62; MAP.M=M;
+  let g='<rect x="'+l+'" y="'+t+'" width="'+s+'" height="'+s+'" fill="#fff" stroke="#222"/>';
+  g+='<line x1="'+l+'" y1="'+cy(0)+'" x2="'+(l+s)+'" y2="'+cy(0)+'" stroke="#888"/><line x1="'+cx(0)+'" y1="'+t+'" x2="'+cx(0)+'" y2="'+(t+s)+'" stroke="#888"/>';
+  const cut=cutv(); [-cut,cut].forEach(v=>{ if (cut<M) g+='<line x1="'+cx(v)+'" y1="'+t+'" x2="'+cx(v)+'" y2="'+(t+s)+'" stroke="#aaa" stroke-dasharray="5 4"/>'; });
+  const st=M>.6?.4:.2; for (let v=-Math.floor(M/st)*st;v<=M+1e-9;v+=st){ const k=Math.round(v*10)/10, z=k===0?"0":d3(k,1); g+='<text x="'+cx(v)+'" y="'+(t+s+18)+'" font-size="12" fill="#444" text-anchor="middle">'+z+'</text><text x="'+(l-8)+'" y="'+(cy(v)+4)+'" font-size="12" fill="#444" text-anchor="end">'+z+'</text>'; }
+  g+='<text x="'+(l+s/2)+'" y="'+(t+s+42)+'" font-size="13" fill="#222" text-anchor="middle">第一函數的正典負荷量（正典相關 '+d3(R.c.rc[0])+'）</text><text transform="translate(18,'+(t+s/2)+') rotate(-90)" font-size="13" fill="#222" text-anchor="middle">第二函數的正典負荷量（正典相關 '+d3(R.c.rc[1])+'）</text>';
+  /* 名稱自動排位：依序試周圍的位置，選重疊最少者；拖曳過的位置優先 */
+  const box=(p,dx,dy)=>{ const w=tw(p.t,fs)+4, x=cx(p.x)+dx, y=cy(p.y)+dy; return {x1:x-w/2,x2:x+w/2,y1:y-fs*.75,y2:y+fs*.6}; }, hit=(a,b)=>Math.max(0,Math.min(a.x2,b.x2)-Math.max(a.x1,b.x1))*Math.max(0,Math.min(a.y2,b.y2)-Math.max(a.y1,b.y1));
+  const dots=P.map(p=>({x1:cx(p.x)-8,x2:cx(p.x)+8,y1:cy(p.y)-8,y2:cy(p.y)+8})), placed=[];
+  P.forEach((p,i)=>{ const w=tw(p.t,fs)/2+13, key=p.g+"|"+p.t, sv=S.lab[key]; let best=sv?[sv.dx,sv.dy]:null;
+    if (!best){ let bs=Infinity; [[0,-19],[0,21],[w,0],[-w,0],[w*.8,-17],[-w*.8,-17],[w*.8,19],[-w*.8,19],[0,-34],[0,37]].forEach((c,z)=>{ const b=box(p,c[0],c[1]); let k=z*2; dots.forEach((d,q)=>{ k+=hit(b,d)*(q===i?1:3); }); placed.forEach(d=>{ k+=hit(b,d)*4; }); k+=(Math.max(0,l-b.x1)+Math.max(0,b.x2-l-s)+Math.max(0,t-b.y1)+Math.max(0,b.y2-t-s))*60; if (k<bs){ bs=k; best=c; } }); }
+    placed.push(box(p,best[0],best[1])); p.dx=best[0]; p.dy=best[1]; });
+  P.forEach(p=>{ const x=cx(p.x), y=cy(p.y); g+=p.g?'<path d="M'+x+' '+(y-8)+' L'+(x+7.5)+' '+(y+6)+' L'+(x-7.5)+' '+(y+6)+' Z" fill="#fff" stroke="#111" stroke-width="1.6"/>':'<circle cx="'+x+'" cy="'+y+'" r="7" fill="#333" stroke="#111"/>';
+    if (Math.hypot(p.dx,p.dy)>tw(p.t,fs)/2+34) g+='<line x1="'+x+'" y1="'+y+'" x2="'+(x+p.dx)+'" y2="'+(y+p.dy)+'" stroke="#999" stroke-width=".8"/>'; });
+  P.forEach(p=>{ g+='<text class="lab" data-k="'+esc(p.g+"|"+p.t)+'" data-dx="'+p.dx+'" data-dy="'+p.dy+'" x="'+(cx(p.x)+p.dx)+'" y="'+(cy(p.y)+p.dy+5)+'" font-size="'+fs+'" font-weight="'+(p.g?400:700)+'" fill="#111" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">'+esc(p.t)+'</text>'; });
+  const [a,b]=names(), lw=Math.max(tw(a,13),tw(b,13))+38, qx=P.filter(p=>p.x>0&&p.y<0).length<=P.filter(p=>p.x<0&&p.y<0).length?l+s-lw-8:l+8, qy=t+s-52;
+  g+='<rect x="'+qx+'" y="'+qy+'" width="'+lw+'" height="44" fill="#fff" stroke="#bbb"/><circle cx="'+(qx+14)+'" cy="'+(qy+13)+'" r="6" fill="#333"/><text x="'+(qx+27)+'" y="'+(qy+18)+'" font-size="13" fill="#111">'+esc(a)+'</text><path d="M'+(qx+14)+' '+(qy+25)+' l6.5 12 h-13 Z" fill="#fff" stroke="#111" stroke-width="1.4"/><text x="'+(qx+27)+'" y="'+(qy+37)+'" font-size="13" fill="#111">'+esc(b)+'</text>';
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" '+FONT+'><rect width="100%" height="100%" fill="#fff"/>'+g+'</svg>';
+}
+function barSVG(R){
+  const L=flip(R), sets=[[names()[0],R.D.A.map((t,i)=>({t,v:L.x(i,0)}))],[names()[1],R.D.B.map((t,j)=>({t,v:L.y(j,0)}))]], W=660, rh=26, lab=Math.min(230,Math.max(...sets.flatMap(z=>z[1].map(o=>tw(o.t,13))))+20), l=lab+24, w=W-l-24, mid=l+w/2, sc=w/2/1, cut=cutv(); let y=10, g="";
+  sets.forEach(([n,A],z)=>{ A.sort((p,q)=>q.v-p.v); g+='<text x="10" y="'+(y+14)+'" font-size="13" font-weight="700" fill="#111">'+esc(n)+'</text>'; y+=22; const y0=y;
+    A.forEach(o=>{ const x=mid+Math.min(0,o.v)*sc, b=Math.abs(o.v)*sc, on=Math.abs(o.v)>=cut; g+='<rect x="'+x+'" y="'+(y+4)+'" width="'+b+'" height="17" fill="'+(on?"#444":"#dcdcdc")+'" stroke="#222" stroke-width=".8"/><text x="'+(l-8)+'" y="'+(y+17)+'" font-size="13" fill="#111" text-anchor="end">'+esc(o.t)+'</text><text x="'+(o.v>=0?mid+b+5:mid-b-5)+'" y="'+(y+17)+'" font-size="12" fill="#111" text-anchor="'+(o.v>=0?"start":"end")+'" stroke="#fff" stroke-width="3" paint-order="stroke">'+d3(o.v)+'</text>'; y+=rh; });
+    g='<g stroke="#999" stroke-dasharray="4 4"><line x1="'+(mid-cut*sc)+'" y1="'+y0+'" x2="'+(mid-cut*sc)+'" y2="'+y+'"/><line x1="'+(mid+cut*sc)+'" y1="'+y0+'" x2="'+(mid+cut*sc)+'" y2="'+y+'"/></g>'+g+'<line x1="'+mid+'" y1="'+y0+'" x2="'+mid+'" y2="'+y+'" stroke="#222"/>'; y+=8; });
+  [-1,-cut,0,cut,1].forEach(v=>{ g+='<text x="'+(mid+v*sc)+'" y="'+(y+12)+'" font-size="12" fill="#444" text-anchor="middle">'+(Number.isInteger(v)?String(v).replace("-","−"):d3(v,2))+'</text>'; });
+  const H=y+24; return '<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" '+FONT+'><rect width="100%" height="100%" fill="#fff"/>'+g+'</svg>';
+}
+function svgToPng(svg,cb){
+  const img=new Image(), m=/width="(\d+)" height="(\d+)"/.exec(svg), w=+m[1], h=+m[2], k=3;
+  img.onload=()=>{ const c=document.createElement("canvas"); c.width=w*k; c.height=h*k; const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(img,0,0,c.width,c.height); c.toBlob(cb,"image/png"); };
+  img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
+}
+
+
+/* ---------- 畫面 ---------- */
+const W_STYLE=(extra)=>"font-family:'Times New Roman','新細明體',serif;font-size:12pt;color:#000;padding:2pt 6pt;vertical-align:middle;border:1px solid #000;"+(extra||"");
+function tblHTML(d,word){
+  const td=(t,al)=>word?'<td style="'+W_STYLE("text-align:"+al+";")+'">'+t+'</td>':'<td class="'+(al==="left"?"l":"c")+'">'+t+'</td>';
+  const th=t=>word?'<th style="'+W_STYLE("text-align:center;font-weight:normal;")+'">'+t+'</th>':'<th>'+t+'</th>';
+  return '<table'+(word?' style="border-collapse:collapse;border:1px solid #000;"':' class="fa1"')+'><thead><tr>'+d[0].map(th).join("")+'</tr></thead><tbody>'+d.slice(1).map(r=>'<tr>'+r.map((c,i)=>td(esc(c),i?"center":"left")).join("")+'</tr>').join("")+'</tbody></table>';
+}
+
+function shown(d,cls,txt){ return '<div class="table-scroll"><table class="'+(txt?"txt":"fa1")+'"><thead><tr>'+d[0].map(h=>'<th>'+esc(h)+'</th>').join("")+'</tr></thead><tbody>'+d.slice(1).map((r,i)=>'<tr>'+r.map((c,j)=>'<td class="'+(txt?"":(j?"c":"l")+" ")+((cls&&cls(i,j))||"")+'">'+esc(c)+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>'; }
+function capn(k){ const [a,b]=names(); return {prop:"表1　選各"+a+"的人選各"+b+"的比例",rc:"表2　正典相關係數與逐步檢定",load:"表3　正典負荷量與交叉負荷量",chk:"表4　平面圖與比例表的核對"}[k]; }
+function figcap(n){ const [a,b]=names(); return n===1?"圖1　"+a+"與"+b+"的正典負荷量平面圖":"圖2　第一函數的正典負荷量"; }
+function propNote(R){ return "註：每一列的分母是選了該"+names()[0]+"的人數；可以複選，所以各列的人會重複，比例合計可能超過 100%。* 表示卡方檢定通過 Bonferroni 校正（p < .05 ÷ "+R.T+" = "+R.bon.toFixed(5).replace(/^0/,"")+"）。"; }
+function chkNote(R){ return "註：只列出"+(R.c.keep>1?"前 "+R.c.keep+" 個":"第一個")+"函數中，負荷量絕對值都達到 "+d3(cutv(),2)+"、而且正負號相同的組合。「一致」表示比例高於全體，而且通過 Bonferroni 校正。"; }
+function btn(k){ return '<div class="row"><button type="button" data-tb="'+k+'">複製'+(capn(k)||"表格").split("　")[0]+'（貼到 Word）</button></div>'; }
+function renderOpts(){ [["a","opt-a"],["b","opt-b"]].forEach(([k,id])=>{ const g=grp(S[k]); $(id).innerHTML=g.cols.map(c=>'<label><input type="checkbox" data-opt="'+esc(g.key+"|"+c.ci)+'"'+(S.off[g.key+"|"+c.ci]?"":" checked")+'><span>'+esc(c.label)+'</span></label>').join(""); }); }
+function renderAll(){
+  const R=S.R; if (!R) return; const [na,nb]=names(), c=R.c;
+  const fl=R.cell.flat(), n05=fl.filter(x=>x.p<.05).length, nB=fl.filter(x=>x.sig).length;
+  let h='<h3>'+esc(capn("prop"))+'</h3>'+shown(TB.prop(R),(i,j)=>{ if (!i||!j) return ""; const x=R.cell[i-1][j-1]; return x.sig?(x.diff>0?"up":"down"):""; })+'<p class="hint small">'+esc(propNote(R))+'</p>'+btn("prop");
+  h+='<div class="notice ok">'+na+' '+R.D.A.length+' 個 × '+nb+' '+R.D.B.length+' 個，共做 '+R.T+' 次卡方檢定。p &lt; .05 的有 '+n05+' 次；如果全部都沒有關係，平均也會有 '+(R.T*.05).toFixed(1)+' 次剛好顯著，所以要校正（Esteban-Bravo &amp; Vidal-Sanz, 2021）。校正後剩 '+nB+' 次。</div>';
+  $("out-prop").innerHTML=h;
+  const per=R.n/(c.p+c.q);
+  h='<div class="notice '+(per<10?"bad":"ok")+'">'+R.n+' 人 ÷ '+(c.p+c.q)+' 個選項，每個選項平均 '+per.toFixed(1)+' 人。'+(per<10?"沒有達到每個變數至少 10 人的標準（Hair et al., 2010），結果不穩定。":"達到每個變數至少 10 人的標準（Hair et al., 2010）；"+(per<42?"但是低於 Horton（1979）引用的 42 至 68 人，解讀要保守。":per<=68?"在 Horton（1979）引用的 42 至 68 人範圍內。":"也超過 Horton（1979）引用的 42 至 68 人。"))+'</div>';
+  h+='<h3>'+capn("rc")+'</h3>'+shown(TB.rc(R),i=>i<c.keep?"hi":"")+'<p class="hint small">從第一列往下看，p 小於 .05 就保留那一列的第一個函數，遇到不顯著就停止。'+(c.keep?"本例保留 "+c.keep+" 個函數。":"本例沒有函數達到顯著。")+'0／1 資料不符合多變量常態的假定，所以 p 值只當作參考，要再看分半驗證。正典相關係數的平方是兩個正典變量共有的變異，不是'+esc(nb)+'解釋'+esc(na)+'的比例，後者要看冗餘指數。</p>'+btn("rc");
+  h+='<h3>'+capn("load")+'</h3>'+shown(TB.load(R),(i,j)=>{ if (j<2||j%2) return ""; const L=flip(R), k=(j-2)/2, v=i<R.D.A.length?L.x(i,k):L.y(i-R.D.A.length,k); return Math.abs(v)>=cutv()?"dom":""; })+'<p class="hint small">負荷量是選項和自己那一組正典變量的相關；交叉負荷量是和另一組正典變量的相關，等於負荷量乘以正典相關係數。絕對值達到 '+d3(cutv(),2)+' 的標出底色。</p>'+btn("load");
+  h+='<h3>冗餘指數</h3>'+shown(TB.red(R))+'<p class="hint small">冗餘指數是一組選項的變異可以由另一組解釋的比例，沒有公認的最低標準（Hair et al., 2010）；Baloglu &amp; Uysal（1996）只解讀兩組都超過 2% 的函數。</p>';
+  $("out-cca").innerHTML=h;
+  drawFigs();
+  const two=c.m>1, C=checks(R);
+  $("map-msg").innerHTML=!two?'<div class="notice warn">只有一個函數，不能畫平面圖。</div>':c.keep<2?'<div class="notice warn">第二函數不顯著（'+esc(pEq(c.tests[1].p))+'），上下的位置只能參考，請先看左右。</div>':c.red[1].x<.02||c.red[1].y<.02?'<div class="notice warn">第二函數的冗餘指數是 '+pct1(c.red[1].x)+' 與 '+pct1(c.red[1].y)+'，比較弱；左右的位置比上下可靠。</div>':"";
+  $("out-check").innerHTML=(c.keep?"":'<div class="notice warn">第一函數不顯著，下表只供參考。</div>')+(C.length?'<h3>'+esc(capn("chk"))+'</h3>'+shown(TB.chk(R),(i,j)=>j===9?C[i].v:"")+'<p class="hint small">'+esc(chkNote(R))+'</p>'+btn("chk"):'<p class="hint">沒有符合標準的組合。</p>');
+  const sp=R.half.every(z=>z.c), s1=sp&&R.half.every(z=>z.c.tests[0].p<.05), s2=sp&&two&&R.half.every(z=>z.c.tests[1].p<.05);
+  $("out-split").innerHTML=shown(TB.split(R))+'<p class="hint small">p 是從該函數開始到最後一個函數一起檢定的結果。「主要負荷量方向相同」只看全體負荷量達到標準的選項。</p><div class="notice '+(s1?"ok":"warn")+'">'+(!sp?"分半後人數太少，無法計算。":(s1?"兩半樣本的第一函數都顯著。":"第一函數沒有在兩半樣本都顯著，結論要保守。")+(two?(s2?"第二函數也都顯著。":"第二函數沒有在兩半樣本都顯著，只當作參考。"):""))+'</div>';
+  $("out-strat").innerHTML=shown(TB.strat(R),null,true)+'<p class="hint small">表格的對應是工具依報表結果整理的。同一個策略意涵可以用不同的分析方法核對，方向相同時證據比較充分；方向不同時，要先找出原因。</p><div class="row"><button type="button" data-tb="strat">複製表格（貼到 Word）</button></div>';
+  const p=promptText(); $("prompt-out").textContent=p; $("prompt-len").textContent="共 "+p.length.toLocaleString()+" 字";
+}
+function drawFigs(){ const R=S.R; $("map").innerHTML=R.c.m>1?mapSVG(R):""; $("bars").innerHTML=barSVG(R); }
+
+/* ---------- AI 報告指令 ---------- */
+function promptText(){
+  const R=S.R, [na,nb]=names(), T="正典相關分析", t=d=>d.map(r=>r.join("｜")).join("\n"), two=R.c.m>1;
+  return ["請根據下方【分析結果】，撰寫研究報告中的「"+T+"」一節，回答"+na+"在哪些"+nb+"競爭。","",
+  "一、寫作內容（依序撰寫，每段都要引用對應的表或圖）",
+  "1. 比例與卡方檢定：以表1說明哪些"+na+"的比例高於或低於全體，只寫通過 Bonferroni 校正的結果，並寫出檢定次數與校正後的標準。",
+  "2. 正典相關分析：以表2說明保留幾個函數與理由；以表3"+(two?"與圖1":"與圖2")+"說明每個保留的函數代表什麼；寫出冗餘指數，說明解釋力。",
+  "3. 核對：以表4說明哪些組合和比例表一致，哪些不一致。不一致的組合不能寫進結論。",
+  "4. 分半驗證：說明結果是否穩定。",
+  "5. 階段性的策略意涵：依【分析結果】的策略意涵表，寫出現在可以說的、還不能說的，以及下一步怎麼核對。","",
+  "二、寫作規則",
+  "- 採正式學術報告文體，以繁體中文撰寫，以完整段落呈現；用詞一律使用「變數」「假說檢定」。",
+  "- 不得編造【分析結果】中沒有的數值、選項或原因；結果只能描述受訪者，不能推論整體市場。",
+  "- 不可以把關係寫成因果，也不可以因為比例低或圖上位置孤立，就說品牌定位不清楚、成功或不易被取代。",
+  "- 正典相關係數的平方是兩個正典變量共有的變異，不可以寫成一組解釋另一組的比例。",
+  "- 策略意涵一律使用建議語氣（可以、建議），不寫成定論。",
+  "- 方法依據可以引用：Allenby & Brazell（2016，市場定義）、Hair et al.（2010，正典相關、冗餘指數、分半驗證）、Baloglu & Uysal（1996，負荷量 .40 與冗餘指數 2%）、Horton（1979，方法限制）、Esteban-Bravo & Vidal-Sanz（2021，多重檢定）。不得引用其他文獻。","",
+  "三、輸出格式",
+  "依下列順序輸出，每個標記與圖稱各自單獨成一行，不可省略或改寫：「"+T+"」／（比例段落）／〔插入表1〕／（正典相關段落）／〔插入表2〕／〔插入表3〕"+(two?"／〔插入圖1〕／"+figcap(1):"")+"／〔插入圖2〕／"+figcap(2)+"／（核對段落）／〔插入表4〕／（分半驗證段落）／（策略意涵段落）。不需輸出表格或繪圖。","",
+  "=====================","【分析結果】","=====================",
+  "第一組："+R.D.a.title+(R.D.a.q?"（原題目：「"+R.D.a.q+"」）":""),"第二組："+R.D.b.title+(R.D.b.q?"（原題目：「"+R.D.b.q+"」）":""),"分析人數："+R.n+(R.D.drop?"（"+R.D.drop+" 人整題沒有回答，不列入）":""),S.summ["模擬資料筆數"]?"資料含課堂練習用模擬資料，不得作為研究結果。":"","",
+  capn("prop")+"：",t(TB.prop(R)),propNote(R),"",capn("rc")+"：",t(TB.rc(R)),"保留 "+R.c.keep+" 個函數。","",capn("load")+"：",t(TB.load(R)),"","冗餘指數：",t(TB.red(R)),"",capn("chk")+"：",t(TB.chk(R)),chkNote(R),"","分半驗證：",t(TB.split(R)),"","策略意涵表：",t(TB.strat(R))].join("\n");
+}
+async function copyHTML(full,name){
+  const box=document.createElement("div"); box.innerHTML=full; const text=box.innerText;
+  try{ await navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([full],{type:"text/html"}),"text/plain":new Blob([text],{type:"text/plain"})})]); toast("已複製"+name+"，可直接貼到 Word"); }
+  catch(e){ box.style.position="fixed"; box.style.left="-9999px"; document.body.appendChild(box); const rg=document.createRange(); rg.selectNodeContents(box); const sel=getSelection(); sel.removeAllRanges(); sel.addRange(rg); try{ document.execCommand("copy"); toast("已複製"+name); }catch(_){ toast("複製失敗，請手動選取"); } sel.removeAllRanges(); box.remove(); }
+}
+
+const FS="font-family:'Times New Roman','新細明體',serif;";
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-tb]"); if (!b||!S.R) return; const k=b.dataset.tb, cap=capn(k)||"階段性的策略意涵", note=k==="prop"?propNote(S.R):k==="chk"?chkNote(S.R):""; copyHTML('<p style="'+FS+'font-size:12pt;">'+esc(cap)+'</p>'+tblHTML(TB[k](S.R),true)+(note?'<p style="'+FS+'font-size:10pt;">'+esc(note)+'</p>':""),"「"+cap+"」"); });
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-fig]"); if (!b||!S.R) return; const n=+b.dataset.fig; if (n===1&&S.R.c.m<2) return; const svg=n===1?mapSVG(S.R):barSVG(S.R);
+  svgToPng(svg,async blob=>{ if (b.dataset.act==="dl"){ const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="正典相關分析_"+(n===1?"平面圖_":"負荷量_")+S.file.replace(/\.(xlsx|csv)$/i,"")+".png"; document.body.appendChild(a); a.click(); a.remove(); return; }
+    try{ await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]); toast("已複製圖"+n+"，可直接貼到 Word"); }catch(err){ toast("此瀏覽器無法複製圖片，請改用下載"); } }); });
+$("btn-copy-prompt").addEventListener("click",async()=>{ try{ await navigator.clipboard.writeText(promptText()); toast("已複製正典相關分析報告指令"); }catch(e){ toast("複製失敗，請展開指令內容手動複製"); } });
+$("btn-xlsx").addEventListener("click",()=>{ const wb=XLSX.utils.book_new(), R=S.R; if (!R) return;
+  const num=c=>{ const s=String(c).replace("−","-"); return /^[+-]?\d*\.?\d+$/.test(s)?Number(s):c; };
+  [["比例表","prop"],["正典相關","rc"],["負荷量","load"],["冗餘指數","red"],["核對表","chk"],["分半驗證","split"],["策略意涵","strat"]].forEach(([n,k])=>{ const d=TB[k](R), w=XLSX.utils.aoa_to_sheet(d.map((r,i)=>i?r.map(num):r)); w["!cols"]=d[0].map((_,j)=>({wch:k==="strat"?48:j?14:22})); XLSX.utils.book_append_sheet(wb,w,n); });
+  const all=[["第一組","第二組","人數","比例","全體","相關係數","卡方值","p"]]; R.D.A.forEach((a,i)=>R.D.B.forEach((b,j)=>{ const c=R.cell[i][j]; all.push([a,b,c.o,c.P,c.all,c.r,c.x2,c.p]); })); XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(all),"全部卡方檢定");
+  XLSX.writeFile(wb,"正典相關分析_"+S.file.replace(/\.(xlsx|csv)$/i,"")+".xlsx"); });
+
+/* ---------- 事件 ---------- */
+const dz=$("dropzone");
+$("file").addEventListener("change",e=>{ const f=e.target.files[0]; if (f) readFile(f); e.target.value=""; });
+dz.addEventListener("dragover",e=>{ e.preventDefault(); dz.classList.add("drag"); });
+dz.addEventListener("dragleave",()=>dz.classList.remove("drag"));
+dz.addEventListener("drop",e=>{ e.preventDefault(); dz.classList.remove("drag"); const f=e.dataTransfer.files&&e.dataTransfer.files[0]; if (f) readFile(f); });
+$("sel-a").addEventListener("change",e=>{ S.a=e.target.value; S.lab={}; renderOpts(); run(); });
+$("sel-b").addEventListener("change",e=>{ S.b=e.target.value; S.lab={}; renderOpts(); run(); });
+$("sec-pick").addEventListener("change",e=>{ const k=e.target.dataset.opt; if (!k) return; if (e.target.checked) delete S.off[k]; else S.off[k]=1; S.lab={}; run(); });
+["in-na","in-nb"].forEach(id=>$(id).addEventListener("input",()=>renderAll()));
+["ck-fx","ck-fy"].forEach(id=>$(id).addEventListener("change",()=>{ S.lab={}; renderAll(); }));
+$("in-cut").addEventListener("change",()=>renderAll()); $("sel-focal").addEventListener("change",()=>renderAll());
+$("btn-lab0").addEventListener("click",()=>{ S.lab={}; drawFigs(); toast("已還原名稱位置"); });
+let drag=null;
+$("map").addEventListener("pointerdown",e=>{ const t=e.target.closest("text.lab"); if (!t) return; e.preventDefault(); const svg=t.ownerSVGElement, k=svg.getBoundingClientRect().width/MAP.W; drag={t,k,x:e.clientX,y:e.clientY,dx:+t.dataset.dx,dy:+t.dataset.dy,tx:+t.getAttribute("x"),ty:+t.getAttribute("y")}; });
+window.addEventListener("pointermove",e=>{ if (!drag) return; const u=(e.clientX-drag.x)/drag.k, v=(e.clientY-drag.y)/drag.k; drag.t.setAttribute("x",drag.tx+u); drag.t.setAttribute("y",drag.ty+v); drag.u=u; drag.v=v; });
+window.addEventListener("pointerup",()=>{ if (!drag) return; if (drag.u!=null) S.lab[drag.t.dataset.k]={dx:drag.dx+drag.u,dy:drag.dy+drag.v}; drag=null; if (S.R) $("map").innerHTML=mapSVG(S.R); });
+DocxReport.bind({ textarea:"ai-reply", button:"btn-docx", msg:"ai-reply-msg", toast, filename:"正典相關分析報告", title:"正典相關分析",
+  ready:()=>!!S.R, notReady:"請先上傳資料並選擇兩組複選題",
+  tables:()=>{ const R=S.R, o={}; ["prop","rc","load","chk"].forEach((k,i)=>{ o[i+1]={cap:capn(k),html:tblHTML(TB[k](R),true),note:k==="prop"?propNote(R):k==="chk"?chkNote(R):""}; }); return o; },
+  figures:()=>{ const R=S.R, F={2:{cap:figcap(2),note:"註：深色表示負荷量絕對值達到 "+d3(cutv(),2)+"。",svg:barSVG(R)}}; if (R.c.m>1) F[1]={cap:figcap(1),note:"註：虛線是負荷量 ±"+d3(cutv(),2)+"。圖上靠近不一定有直接關係，要和表4一起看。",svg:mapSVG(R)}; return F; } });
+</script>
+<style>.toolbox-back.bottom{border-bottom:0;border-top:1px solid #ddd7c9;margin-top:24px}@media (prefers-color-scheme:dark){.toolbox-back.bottom{border-top-color:#373d33}}</style>
+<nav class="toolbox-back bottom"><a href="../">← 回行銷研究工具箱</a></nav>
+<script src="../store.js"></script>
+<script src="../newver.js" data-note="（畫面上的資料與分析結果會清空，需要重新上傳或貼上；已設定資料夾時，資料檔與填寫內容（含 AI 回覆）會自動帶回）"></script>
+</body>
+</html>
+

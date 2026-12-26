@@ -18,7 +18,7 @@
     ["simraw", /^sim_.*\.(xlsx|csv|omv)$/i, "擴充原始回覆"],
     ["fa", /^fa_.*\.(xlsx|csv|omv)$/i, "因素分析資料"],
     ["seg", /^seg_.*\.(xlsx|csv|omv)$/i, "市場區隔資料"],
-    ["result", /^(seg-cluster|seg-result|efa-result|cfa-result)_|^(前測)?樣本結構分析_|^知覺定位分析_|^(0-1資料表|欄名對照表|題組分析|交叉表|共同勾選次數表|卡方檢定結果|競爭圖)/i, "分析結果"],
+    ["result", /^(seg-cluster|seg-result|efa-result|cfa-result)_|^(前測)?樣本結構分析_|^知覺定位分析_|^正典相關分析_.*\.xlsx$|^(0-1資料表|欄名對照表|題組分析|交叉表|共同勾選次數表|卡方檢定結果|競爭圖)/i, "分析結果"],
     ["rreport", /_(EFA|CFA)報表.*\.txt$/i, "R 報表"],
     ["rcode", /\.R$/i, "R 程式碼"],
     ["report", /報告.*\.docx$/i, "報告"],
@@ -39,6 +39,7 @@
     "sample":          { input: "file", kinds: ["clean", "simclean"] },
     "group-pca":       { input: "input-csv", kinds: ["clean", "simclean"], prefer: /前測|pick|市場定義|市場範圍/i, avoid: /定位/ },
     "chisq":           { input: "input-csv", kinds: ["clean", "simclean", "seg"] },
+    "canonical":       { input: "file", kinds: ["clean", "simclean"], avoid: /定位/ },
     "factor-analysis": { input: "file", kinds: ["fa", "clean", "simclean"], avoid: /前測|定位|pick/i },
     "segment":         { input: "file", kinds: ["seg", "fa"] },
     "segmentation":    { input: "file", kinds: ["seg", "clean", "simclean"], avoid: /前測|定位|pick/i },
@@ -445,7 +446,7 @@
   // 沒有資料檔的問卷產生器在資料夾列選研究。知覺定位問卷產生器自動帶入市場區隔分析的結果。
   const GEN = ["pickany", "segment-survey", "positioning-survey"].includes(PAGE);
   const REC_ON = !!CONF || GEN;
-  const ORDER = ["pickany", "organizer", "simulate", "simulate-clean", "group-pca", "chisq", "sample", "segment-survey",
+  const ORDER = ["pickany", "organizer", "simulate", "simulate-clean", "group-pca", "chisq", "canonical", "sample", "segment-survey",
     "factor-analysis", "segment", "segmentation", "positioning-survey", "positioning", "google-form"];
   /* 同一份問卷衍生的檔案歸入同一份研究：去掉結尾的日期（問卷資料整理器加的 _20261129）與其後的份數 */
   const famOf = s => { let b = String(s || ""), prev; do { prev = b; b = b.replace(/_\d{8}(?:_\d+)?$/, ""); } while (b !== prev); return b; };
