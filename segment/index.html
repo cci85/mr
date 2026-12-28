@@ -273,6 +273,27 @@ footer{margin-top:28px;color:var(--ink-faint);font-size:13px}
     <div class="charts" id="k-charts"></div>
     <div id="k-msg"></div>
     <p class="hint small">輪廓係數衡量每位受訪者與自己所屬群的相近程度，介於 −1 與 1 之間；手肘圖中組內平方和下降幅度明顯趨緩之處，也可作為群數的參考。最後仍應考量各群能否清楚命名、是否具行銷意義。</p>
+    <details id="cc-box" hidden>
+      <summary>用 Stata 或 R 核對群數（Ward 法、VRC、ω）</summary>
+      <p class="hint">這三項不在網頁計算。按下按鈕後，分群用的因素分數與指令檔會存進資料夾，並複製一行指令；貼到 Stata 或 R，按 Enter 就會全部跑完。</p>
+      <ol class="hint">
+        <li>貼上資料夾的完整路徑，只需要做一次。瀏覽器只知道資料夾的名稱，讀不到完整路徑。Windows 可以在檔案總管開啟該資料夾，點一下上方的網址列，再按 Ctrl＋C 複製。</li>
+        <li>按「複製 Stata 指令」或「複製 R 指令」，兩種擇一即可。</li>
+        <li>貼到 Stata 的 Command 視窗，或 R 的 Console，按 Enter。結果與樹狀圖也會存在同一個資料夾。Stata 會清除目前開啟的資料，請先存檔。</li>
+      </ol>
+      <div class="fname"><label for="cc-path">資料夾路徑</label><input type="text" id="cc-path" data-nosave placeholder="例：G:\我的雲端硬碟\我的研究"></div>
+      <div class="row"><button type="button" id="cc-stata">複製 Stata 指令</button> <button type="button" id="cc-r">複製 R 指令</button></div>
+      <pre id="cc-line" hidden></pre>
+      <div id="cc-msg"></div>
+      <div class="table-scroll"><table><thead><tr><th class="l">結果</th><th class="l">怎麼看</th></tr></thead><tbody>
+        <tr><td class="l">Ward 法的增加量</td><td class="l">找突然變大的那一步，合併前的群數就是候選群數。兩群合成一群時通常都會變大，不能當作依據。</td></tr>
+        <tr><td class="l">VRC</td><td class="l">愈大愈好。</td></tr>
+        <tr><td class="l">ω</td><td class="l">愈小愈好，負的愈多愈好（Sarstedt &amp; Mooi, 2019）。</td></tr>
+      </tbody></table></div>
+      <p class="hint small">只比較 3、4、5 群；算 ω 要用到前後群數的 VRC，所以指令會另外計算 2 群與 6 群，但不列入比較。ω 是用四捨五入到小數一位的 VRC 計算，可以照表上的數字驗算。樹狀圖的高度在 Stata 與 R 不同，合併的順序相同。</p>
+      <details><summary>檢視完整的 Stata 指令</summary><pre id="cc-code-stata"></pre></details>
+      <details><summary>檢視完整的 R 指令</summary><pre id="cc-code-r"></pre></details>
+    </details>
     <h3>採用的群數</h3>
     <div class="kpick" id="kpick"></div>
     <h3>排除人數過少的群（離群值）</h3>
@@ -1459,6 +1480,7 @@ function miniChart(vals,fmt,hl){
 }
 function renderK(){
   const G=S.seg; $("sec-k").hidden=false;
+  if (window.ClusterCheck) window.ClusterCheck.render();
   let t='<table><thead><tr><th class="l">群數</th><th>組內平方和</th><th>平均輪廓係數</th><th>最小群人數</th><th>最小群比例</th><th class="l">判讀</th></tr></thead><tbody>';
   G.runs.forEach(c=>{
     const nSm=c.N.filter(x=>x/G.n<exMin()).length;
@@ -2400,8 +2422,10 @@ $("mkt-reply").addEventListener("input",renderMktPreview);
 $("btn-copy-k")&&$("btn-copy-k").addEventListener("click",()=>copyText($("k-prompt").textContent,"已複製群數決定指令"));
 $("btn-copy").addEventListener("click",()=>copyText($("prompt").textContent,"已複製因素分析報告指令"));
 $("btn-copy-shot").addEventListener("click",()=>copyText(SHOT_PROMPT,"已複製截圖版指令，請連同截圖貼到 AI 對話"));
+window.SegPage={S,esc,flabel,stamp,copyText};
 })();
 </script>
+<script src="cluster-check.js"></script>
 <style>.toolbox-back.bottom{border-bottom:0;border-top:1px solid #ddd7c9;margin-top:24px}@media (prefers-color-scheme:dark){.toolbox-back.bottom{border-top-color:#373d33}}</style>
 <nav class="toolbox-back bottom"><a href="../">← 回行銷研究工具箱</a></nav>
 <script src="../store.js"></script>
