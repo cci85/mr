@@ -115,6 +115,7 @@ footer{max-width:1280px;margin:0 auto;padding:8px 16px 32px;color:var(--muted);f
         <label for="industry">產業類型</label>
         <select id="industry"></select>
         <p class="help" id="industryHint">依研究標的自動判斷，可自行修改。</p>
+        <button type="button" id="btnIndustryAI" hidden>複製 AI 判斷指令</button>
       </div>
       <div class="field">
         <label for="freqType">頻率題問法</label>
@@ -163,6 +164,18 @@ footer{max-width:1280px;margin:0 auto;padding:8px 16px 32px;color:var(--muted);f
       <label for="motives">消費動機選項<span class="opt">選填，未填時由 AI 生成</span></label>
       <textarea id="motives" class="tall" placeholder="一行一句完整敘述，例：我喜歡包裝綠茶清爽宜人的口感。"></textarea>
       <div class="meta"><span class="count" id="c-motives"></span><span class="note" id="n-motives"></span></div>
+    </div>
+    <div class="field">
+      <label for="intentPeriod">整體購買意願的期間</label>
+      <select id="intentPeriod">
+        <option value="auto" selected>依產業類型決定</option>
+        <option value="一個月內">一個月內</option>
+        <option value="三個月內">三個月內</option>
+        <option value="半年內">半年內</option>
+        <option value="一年內">一年內</option>
+        <option value="三年內">三年內</option>
+      </select>
+      <p class="help" id="intentHint"></p>
     </div>
   </div>
 </section>
@@ -245,6 +258,11 @@ const CHAN_CATS = {
   tourism:["現場購票","官方網站或 App 訂票","旅行社或團體套裝行程","第三方訂票平台（如 KKday、Klook、Trip.com 等）"]
 };
 const VENUE = ["food","service","tourism"];
+/* 整體購買意願：期間預設與動詞（期間長短是工具自己的設計，常買的產品用較短的期間，可自行修改） */
+const INTENT = {
+  retail:["一個月內","購買"], food:["一個月內","消費"], durable:["一年內","購買"],
+  service:["三個月內","消費"], digital:["一個月內","使用"], tourism:["一年內","造訪"]
+};
 const MEDIA_FOCUS = {
   retail:"電視廣告、店頭陳列或促銷、捷運或公車廣告、YouTube 廣告、通路會員 App（如超商 App）推播、KOL 或網紅開箱、親友推薦",
   food:"電視廣告、外送平台內推薦、Google 地圖評論、IG 美食帳號、店頭海報或看板、LINE 官方帳號優惠、親友推薦",
@@ -266,7 +284,7 @@ const FREQS = [
 const KEYWORDS = {
   retail:["飲料","飲品","綠茶","紅茶","奶茶","茶飲","咖啡","果汁","汽水","氣泡水","礦泉水","啤酒","酒","牛奶","優格","優酪乳","零食","餅乾","巧克力","糖果","冰淇淋","冰品","泡麵","麵包","調味料","食品","保健食品","日用品","衛生紙","洗髮","沐浴","洗衣精","清潔","牙膏","罐頭","手搖飲料","保養品","生活用品","用品店","生活用品店","美妝店","藥妝店","藥妝","賣場","3C賣場","量販店","超市","便利商店","超商","百貨公司","商店","書店","服飾店","文具店","化妝品","彩妝","美妝","香水","防曬","面膜","服飾","衣服","服裝","運動服","內衣","鞋","球鞋","包包","飾品","眼鏡","隱形眼鏡","文具","寵物食品","飼料","尿布","衛生棉"],
   food:["餐廳","速食","餐飲","咖啡廳","咖啡店","早餐店","早午餐","小吃","火鍋","燒肉","拉麵","便當","自助餐","吃到飽","牛排","披薩","漢堡","炸雞","壽司","甜點店","麵包店","手搖飲","飲料店","餐酒館","酒吧","居酒屋","熱炒店","燒烤","外送","外帶","麥當勞","肯德基","摩斯","星巴克","連鎖"],
-  durable:["手機","智慧型手機","筆電","筆記型電腦","電腦","平板","相機","耳機","藍牙耳機","電視","冰箱","洗衣機","冷氣","家電","3C","汽車","機車","電動車","電動機車","自行車","腳踏車","家具","沙發","床墊","手錶","智慧手錶","吸塵器","掃地機器人","除濕機","空氣清淨機","吹風機","遊戲機","音響","印表機","螢幕","廚具","鍋具","咖啡機","按摩椅","行李箱"],
+  durable:["手機","智慧型手機","筆電","筆記型電腦","電腦","平板","相機","耳機","藍牙耳機","電視","冰箱","洗衣機","冷氣","家電","3C","汽車","休旅車","轎車","房車","跑車","貨車","SUV","機車","電動車","電動機車","自行車","腳踏車","家具","沙發","床墊","手錶","智慧手錶","吸塵器","掃地機器人","除濕機","空氣清淨機","吹風機","遊戲機","音響","印表機","螢幕","廚具","鍋具","咖啡機","按摩椅","行李箱"],
   service:["美容","美髮","理髮","美甲","醫美","健身","健身房","健身中心","瑜珈","游泳","補習班","補習","課程","家教","教育","語言學校","駕訓班","醫療","診所","牙醫","醫院","按摩","SPA","保險","銀行","洗衣店","搬家","租車","寵物美容","寵物旅館","婚紗","攝影","電信","月子中心","托育","安親班","維修","清潔服務","攝影服務","維修服務"],
   digital:["App","APP","app","平台","串流","訂閱","影音","音樂串流","外送平台","電商","網購","購物網站","社群","手遊","線上遊戲","遊戲","線上課程","雲端","行動支付","電子支付","叫車","Uber","Netflix","Spotify","YouTube","Podcast","podcast","軟體","AI"],
   tourism:["景點","觀光","旅遊","度假","旅行","自由行","跟團","飯店","旅館","民宿","露營","豪華露營","主題樂園","主題公園","觀光工廠","遊樂園","樂園","博物館","美術館","動物園","水族館","溫泉","體驗","夜市","老街","展覽","演唱會","音樂祭","郵輪","農場","休閒農場","航空","機票","國家公園","登山"]
@@ -282,8 +300,24 @@ function inferIndustry(text){
   return best;
 }
 let industryManual=false;
+/* 關鍵字認不出來時，由使用者複製這段指令，請 AI 從現有類型中選一個，再回到選單選擇 */
+function industryPrompt(){
+  return ["請判斷下列研究標的屬於哪一種產業類型。",
+    "",
+    "研究標的："+el.target.value.trim(),
+    "",
+    "只能從以下類型中選一個，類型名稱請逐字照錄，不要自行新增類型："]
+    .concat(INDUSTRIES.map((x,i)=>(i+1)+". "+x.label))
+    .concat(["",
+    "判斷方式：依消費者實際購買或使用的產品或服務來判斷，不是依產品名稱的字面。買一次會使用很多年的產品屬於耐久財；經常重複購買、很快用完的產品屬於快消品；付費請人提供的屬於服務。",
+    "",
+    "回覆格式（只輸出兩行）：",
+    "產業類型：（類型名稱）",
+    "理由：（一句話；若有兩種類型都可能，請說明差別在哪裡）"]).join("\n");
+}
 function autoIndustry(){
   const hint=$("industryHint");
+  $("btnIndustryAI").hidden = industryManual || !el.target.value.trim() || !!inferIndustry(el.target.value);
   if (industryManual){ hint.textContent="已手動選擇產業類型。"; return; }
   const id=inferIndustry(el.target.value);
   if (!el.target.value.trim()){ hint.textContent="依研究標的自動判斷，可自行修改。"; return; }
@@ -291,7 +325,7 @@ function autoIndustry(){
     if (el.industry.value!==id){ el.industry.value=id; const ind=INDUSTRIES.find(i=>i.id===id); el.freqType.value=ind.freq; }
     hint.textContent="已依研究標的自動判斷，如有不符請自行修改。";
   } else {
-    hint.textContent="無法自動判斷，請自行選擇產業類型。";
+    hint.textContent="無法自動判斷，請自行選擇產業類型；不確定時，可複製下方指令請 AI 判斷，再回來選擇。";
   }
 }
 
@@ -311,7 +345,7 @@ const NONE_STOP = "□ 以上皆非（請停止作答）";
 
 /* ---------- 元素 ---------- */
 const $ = id => document.getElementById(id);
-const F = ["target","org","outMode","industry","freqType","freqLevels","brands","channels","chanMode","situations","media","motives"];
+const F = ["target","org","outMode","industry","freqType","freqLevels","brands","channels","chanMode","situations","media","motives","intentPeriod"];
 const el = {}; F.forEach(k => el[k] = $(k));
 
 INDUSTRIES.forEach(i => { const o=document.createElement("option"); o.value=i.id; o.textContent=i.label; el.industry.appendChild(o); });
@@ -367,6 +401,10 @@ function build(){
     motives: parseList(el.motives.value,false)
   };
   Object.keys(R).forEach(k => showMeta(k,R[k], k==="freqLevels"?"個級距":"項"));
+
+  const period = el.intentPeriod.value==="auto" ? INTENT[ind.id][0] : el.intentPeriod.value;
+  const intentStem = "您未來"+period+INTENT[ind.id][1]+"〔簡稱〕的可能性為何？";
+  $("intentHint").textContent = "目前的題目：「"+intentStem.replace("〔簡稱〕", target||"〔簡稱〕")+"」問的是整個產品類別，不是某一個品牌。用五點量表回答，可作為迴歸分析的依變數。";
 
   const missing=[];
   if (!target) missing.push("研究標的");
@@ -466,6 +504,7 @@ function build(){
   L.push("- 問候語置於加框文字方塊中；各部份的作答說明以單格表格或灰色底紋呈現。");
   L.push("- 選項一律以「□」作為勾選方格，每個選項各占一行。");
   L.push("- 李克特量表以表格呈現：第一欄為題目敘述，右側五欄依序為 1、2、3、4、5，每格放一個「□」。");
+  L.push("- 整體購買意願題：題目一行，下一行置中排列，左端文字、1～5 的數字與「□」、右端文字依序排列。");
   L.push("");
   }
   L.push("=====================");
@@ -505,11 +544,14 @@ function build(){
   L.push(list("media"));
   L.push(NONE_EXCL);
   L.push("");
-  L.push("第二部份　消費動機");
+  L.push("第二部份　消費動機與購買意願");
   L.push("");
   L.push("1. 請根據您個人的經驗，勾選所有符合您"+ind.motVerb+"〔簡稱〕情況的項目。（可複選）");
   L.push(list("motives"));
   L.push(NONE_EXCL);
+  L.push("");
+  L.push("2. "+intentStem);
+  L.push("非常不可能　1 □　2 □　3 □　4 □　5 □　非常可能");
   L.push("");
   L.push("第三部份　個人特質");
   L.push("（作答說明）以下是您個人特質的評估，請根據您的同意程度進行評分。其中，1 分代表「非常不同意」，5 分代表「非常同意」。");
@@ -546,7 +588,8 @@ function build(){
   L.push("（3）每一題複選題的最後一個選項都是「以上皆非」；");
   L.push("（4）消費情境選項只描述時間、地點、同伴、活動或當下狀態，且與消費動機選項沒有重疊；");
   L.push("（5）第三部份共 6 題，題號為 1～6，每題獨立一行，且都有 5 個勾選方格；");
-  L.push("（6）全文已無殘留「〔　〕」符號。");
+  L.push("（6）第二部份第 2 題問的是〔簡稱〕這一類產品，沒有寫成特定品牌，並有「非常不可能」「非常可能」兩端文字與 5 個勾選方格；");
+  L.push("（7）全文已無殘留「〔　〕」符號。");
 
   $("chanHint").textContent = isAB
     ? (ind.id==="retail" ? "零售類：研究標的若本身是店家型態（如生活用品店），宜改問商圈或地點。" : "餐飲、服務業與景點類：泛稱、地點導向的研究標的（如餐廳、咖啡店、健身房），宜改問商圈或地點。")
@@ -579,14 +622,14 @@ el.industry.addEventListener("change", () => {
 });
 el.freqType.addEventListener("change", build);
 el.chanMode.addEventListener("change", build);
+el.intentPeriod.addEventListener("change", build);
 el.outMode.addEventListener("change", build);
 
 $("btnClear").addEventListener("click", () => {
   F.forEach(k => { if (el[k].tagName!=="SELECT") el[k].value=""; });
-  el.industry.value="retail"; el.freqType.value="consume"; el.chanMode.value="auto"; el.outMode.value="text"; industryManual=false; autoIndustry(); build(); toast("已清除");
+  el.industry.value="retail"; el.freqType.value="consume"; el.chanMode.value="auto"; el.outMode.value="text"; el.intentPeriod.value="auto"; industryManual=false; autoIndustry(); build(); toast("已清除");
 });
-$("btnCopy").addEventListener("click", async () => {
-  const text=$("out").textContent;
+async function copyText(text){
   try { await navigator.clipboard.writeText(text); toast("已複製指令"); }
   catch(e){
     const ta=document.createElement("textarea"); ta.value=text; ta.style.position="fixed"; ta.style.opacity="0";
@@ -594,10 +637,12 @@ $("btnCopy").addEventListener("click", async () => {
     try{ document.execCommand("copy"); toast("已複製指令"); }catch(err){ toast("複製失敗，請手動選取文字"); }
     ta.remove();
   }
-});
+}
+$("btnCopy").addEventListener("click", () => copyText($("out").textContent));
+$("btnIndustryAI").addEventListener("click", () => copyText(industryPrompt()));
 
 F.forEach(k => { if (el[k].tagName!=="SELECT") el[k].value=""; });
-el.industry.value="retail"; el.freqType.value="consume"; el.chanMode.value="auto"; el.outMode.value="text";
+el.industry.value="retail"; el.freqType.value="consume"; el.chanMode.value="auto"; el.outMode.value="text"; el.intentPeriod.value="auto";
 autoIndustry();
 build();
 })();
