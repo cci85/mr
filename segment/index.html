@@ -753,6 +753,8 @@ function readFile(file){
       $("sheet").innerHTML=wb.SheetNames.map(n=>"<option>"+esc(n)+"</option>").join("");
       $("sheet-row").hidden=false;
       const first=wb.SheetNames.includes("資料")?"資料":wb.SheetNames[0];
+      /* 工具箱產生的檔案固定讀「資料」工作表：不顯示選單，也不從研究紀錄帶回 */
+      { const own=wb.SheetNames.includes("資料")&&["欄名對照表","題組","因素分析設定","分析設定"].some(n=>wb.SheetNames.includes(n)); $("sheet").closest("label").style.display=own?"none":""; $("sheet").toggleAttribute("data-nosave",own); }
       $("sheet").value=first; loadSheet(first);
       if (wb.omvInfo&&wb.omvInfo.removed){ $("dz-label").textContent+="；已依 jamovi 的篩選條件排除 "+wb.omvInfo.removed+" 筆"; }
     }catch(e){ console.error(e); toast(isOmv?"無法解析此 jamovi 檔案，請確認檔案是否完整，或在 jamovi 中匯出 CSV 後上傳":"無法解析此檔案，請確認格式"); }

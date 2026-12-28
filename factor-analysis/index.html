@@ -184,6 +184,7 @@ footer{margin-top:28px;color:var(--ink-faint);font-size:13px}
     <button type="button" class="tab" role="tab" data-tab="cfa" aria-selected="false">驗證性因素分析（CFA）</button>
     <button type="button" class="tab" id="btn-save" title="包含原始資料、EFA 的因素分數欄（已命名者以因素名稱為欄名）與 CFA 的指標欄，並保留「欄名對照表」與「題組」工作表，另存「因素分析設定」工作表。上傳到新版市場區隔分析時，因素分數作為集群變數，EFA 剔除的題項與 CFA 指標作為量化輪廓變數；重新上傳到本工具則可還原 EFA 與 CFA 的進度。">下載因素分數資料檔</button>
   </div>
+  <div class="save-hint" aria-live="polite" hidden></div>
   <div id="tab-efa">
   <section class="panel" id="sec-items" aria-labelledby="h2s" hidden>
     <h2 id="h2s"><span class="step">2</span>選擇題項</h2>
@@ -267,6 +268,8 @@ footer{margin-top:28px;color:var(--ink-faint);font-size:13px}
     <div class="table-scroll" id="fa-table"></div>
     <button type="button" id="btn-copy-fa">複製表1</button>
     <div class="notice ok" style="margin-top:14px"><b>下一步：</b>若量表中有要建立指標的構念（例如獨立我、相依我），請<a href="#" data-goto="cfa">繼續進行驗證性因素分析（CFA）</a>；若不進行 CFA，請直接<a href="#" data-save>下載因素分數資料檔</a>，再上傳至市場區隔分析。</div>
+    <div class="save-hint" hidden></div>
+    <button type="button" class="primary" data-save>下載因素分數資料檔</button>
 
   </section>
 
@@ -317,6 +320,8 @@ footer{margin-top:28px;color:var(--ink-faint);font-size:13px}
     <div class="table-scroll" id="cfa-table"></div>
     <button type="button" id="btn-copy-cfa-table">複製表2</button>
     <div class="notice ok" style="margin-top:14px"><b>下一步：</b>完成 CFA 後，請<a href="#" data-save>下載因素分數資料檔</a>（含 CFA 建立的指標），再上傳至市場區隔分析。</div>
+    <div class="save-hint" hidden></div>
+    <button type="button" class="primary" data-save>下載因素分數資料檔</button>
   </section>
   <!-- 在 R 執行的區別效度與模型比較（r-report.js） -->
   <section class="panel" id="r-cfa" aria-labelledby="r-cfa-h"></section>
@@ -632,6 +637,8 @@ function readFile(file){
       $("sheet").innerHTML=wb.SheetNames.map(n=>"<option>"+esc(n)+"</option>").join("");
       $("sheet-row").hidden=false;
       const first=wb.SheetNames.includes("資料")?"資料":wb.SheetNames[0];
+      /* 工具箱產生的檔案固定讀「資料」工作表：不顯示選單，也不從研究紀錄帶回 */
+      { const own=wb.SheetNames.includes("資料")&&["欄名對照表","題組","因素分析設定","分析設定"].some(n=>wb.SheetNames.includes(n)); $("sheet").closest("label").style.display=own?"none":""; $("sheet").toggleAttribute("data-nosave",own); }
       $("sheet").value=first; loadSheet(first);
       if (wb.omvInfo&&wb.omvInfo.removed){ $("dz-label").textContent+="；已依 jamovi 的篩選條件排除 "+wb.omvInfo.removed+" 筆"; }
     }catch(e){ console.error(e); toast(isOmv?"無法解析此 jamovi 檔案，請確認檔案是否完整，或在 jamovi 中匯出 CSV 後上傳":"無法解析此檔案，請確認格式"); }
@@ -705,7 +712,28 @@ function saveWarn(){ const e=!!(S.res&&S.res.sol), c=!!(S.cfa&&S.cfa.res), m=[];
   if (e&&!c) m.push("尚未完成 CFA，資料檔只包含 EFA 結果");
   if (c&&!e) m.push("尚未完成 EFA，新版市場區隔分析需要 EFA 的因素分數");
   return m.join("；"); }
-function saveClick(){ if (!(S.res&&S.res.sol)&&!(S.cfa&&S.cfa.res)){ toast("尚未完成 EFA 或 CFA"); return; } saveFA(); const w=saveWarn(); toast("已下載因素分數資料檔"+(w?"；"+w:"")); }
+/* 因素分數有沒有存檔：savedFA.sig 是存檔當時的設定，之後有更動就要重新下載 */
+let savedFA=null;
+function saveSig(){ return JSON.stringify([S.fileName,S.res&&S.res.sol?[S.res.cols.map(c=>c.name),S.nf,Array.from({length:S.nf},(_,j)=>(S.fnames[j]||"").trim())]:null,S.cfa&&S.cfa.res?S.cfa.cons.map(c=>[c.name,[...c.items]]):null]); }
+function renderSaveHint(){
+  const on=!!(S.res&&S.res.sol)||!!(S.cfa&&S.cfa.res), dir=(window.MRStore&&window.MRStore.folder)||"", B=t=>"<b>"+t+"</b>";
+  if (savedFA&&(savedFA.src!==S.fileName||(savedFA.where==="download"&&!savedFA.busy&&dir))) savedFA=null;      // 換了資料檔，或下載之後才設定資料夾
+  if (on&&!savedFA&&/^fa_/i.test(S.fileName||"")) savedFA={name:S.fileName,src:S.fileName,sig:saveSig(),where:"loaded"};
+  let ok=false, h="";
+  if (savedFA&&savedFA.sig===saveSig()){
+    ok=savedFA.where!=="fail";
+    h=savedFA.where==="folder"?B("已存入資料夾「"+esc(savedFA.folder)+"」")+"："+esc(savedFA.name)+"。接下來的市場區隔分析會自動帶入。"
+     :savedFA.where==="loaded"?B("這是已經存好的因素分數資料檔")+"。沒有修改就不用重新下載，可以直接進行市場區隔分析。"
+     :savedFA.where==="fail"?B("沒有存入資料夾")+"，檔案只下載到瀏覽器的下載位置。請在頁面最上方連線資料夾，再按一次「下載因素分數資料檔」。"
+     :B("已下載")+"到瀏覽器的下載位置："+esc(savedFA.name)+"。還沒有設定資料夾，市場區隔分析要自己上傳這個檔案。";
+  } else h=B((savedFA?"存檔之後又修改過，":"")+"一定要按「下載因素分數資料檔」")+(dir?"，因素分數才會存入資料夾「"+esc(dir)+"」，接下來的市場區隔分析才讀得到。":"，才會得到因素分數。目前還沒有設定資料夾，檔案會下載到瀏覽器的下載位置；先在頁面最上方選擇資料夾，就會自動存入。");
+  document.querySelectorAll(".save-hint").forEach(e=>{ e.hidden=!on; const x='<div class="notice '+(ok?"ok":"warn")+'">'+h+'</div>'; if (e._h!==x){ e._h=x; e.innerHTML=x; } });
+}
+window.addEventListener("mr-saved",e=>{ if (savedFA&&e.detail.name===savedFA.name){ savedFA.where=e.detail.ok?"folder":e.detail.folder?"fail":"download"; savedFA.folder=e.detail.folder; renderSaveHint(); } });
+window.addEventListener("mr-research",()=>renderSaveHint());
+window.addEventListener("fa-change",()=>renderSaveHint());
+["input","change"].forEach(t=>document.addEventListener(t,()=>setTimeout(renderSaveHint,0)));
+function saveClick(){ if (!(S.res&&S.res.sol)&&!(S.cfa&&S.cfa.res)){ toast("尚未完成 EFA 或 CFA"); return; } savedFA={name:outName("fa"),src:S.fileName,sig:saveSig(),where:"download",folder:"",busy:true}; const cur=savedFA; setTimeout(()=>{ cur.busy=false; renderSaveHint(); },4000); saveFA(); renderSaveHint(); const w=saveWarn(); toast("已下載因素分數資料檔"+(w?"；"+w:"")); }
 /* ---------- 分析設定（接續上次進度） ---------- */
 function readCfg(wb){
   const ws=wb.Sheets["因素分析設定"]||wb.Sheets["分析設定"]; if (!ws) return null;

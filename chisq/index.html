@@ -1059,7 +1059,10 @@
         state.csvFileName = file.name;
         const sheetRow = document.getElementById('sheet-row');
         const sheetSelect = document.getElementById('select-sheet');
-        if (wb.SheetNames.length > 1){
+        /* 工具箱產生的檔案固定讀「資料」工作表：不顯示選單，也不從研究紀錄帶回 */
+        const own = wb.SheetNames.includes('資料') && ['欄名對照表', '題組', '因素分析設定', '分析設定'].some(n => wb.SheetNames.includes(n));
+        sheetSelect.toggleAttribute('data-nosave', own);
+        if (!own && wb.SheetNames.length > 1){
           sheetSelect.innerHTML = wb.SheetNames.map(n => '<option value="' + n.replace(/"/g,'&quot;') + '">' + n + '</option>').join('');
           sheetRow.hidden = false;
         } else {

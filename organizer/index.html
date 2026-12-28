@@ -745,6 +745,7 @@
     <div id="output-summary"></div>
     <div id="output-issues"></div>
     <div class="table-scroll"><table id="output-preview"></table></div>
+    <div id="save-hint" aria-live="polite"></div>
     <div class="row-actions">
       <button class="btn btn-primary" id="btn-download-xlsx" type="button">下載整理後的資料（Excel）</button>
     </div>
@@ -1564,6 +1565,24 @@
   }
   function unnamedCols(){ return namedCols().filter(c => !cleanName((state.cfg[c.header] || {}).name)); }
   function goTo(id){ document.getElementById(id).scrollIntoView({ block: 'start' }); }
+  /* 整理後的資料有沒有存檔：saved.sig 是存檔當時的設定，之後有更動就要重新下載 */
+  let saved = null;
+  const saveSig = () => JSON.stringify([state.csvFileName, state.cfg, state.short, state.lgname, screening().keep.length]);
+  function saveState(){
+    const folder = (window.MRStore && window.MRStore.folder) || '';
+    if (saved && (saved.src !== state.csvFileName || (saved.where === 'download' && !saved.busy && folder))) saved = null;      // 換了資料檔，或下載之後才設定資料夾
+    if (saved && saved.sig === saveSig()){
+      if (saved.where === 'folder') return { done: true, short: '已存入資料夾', html: '<strong>已存入資料夾「' + escapeHtml(saved.folder) + '」</strong>：' + escapeHtml(saved.name) + '。接下來的分析頁讀得到這個檔案。' };
+      if (saved.where === 'fail') return { done: false, short: '沒有存入資料夾', html: '<strong>沒有存入資料夾</strong>，檔案只下載到瀏覽器的下載位置。請在頁面最上方連線資料夾，再按一次下方按鈕。' };
+      return { done: true, short: '已下載', html: '<strong>已下載</strong>到瀏覽器的下載位置：' + escapeHtml(saved.name) + '。還沒有設定資料夾，接下來的分析頁要自己上傳這個檔案。' };
+    }
+    const again = saved ? '存檔之後又修改過，' : '';
+    return folder
+      ? { done: false, short: saved ? '已修改，請重新下載' : '尚未存檔，請按下載', html: '<strong>' + again + '一定要按下方按鈕</strong>，整理後的資料才會存入資料夾「' + escapeHtml(folder) + '」，接下來的分析頁才讀得到。' }
+      : { done: false, short: saved ? '已修改，請重新下載' : '尚未下載，請按下載', html: '<strong>' + again + '一定要按下方按鈕</strong>，才會得到整理後的資料。目前還沒有設定資料夾，檔案會下載到瀏覽器的下載位置；先在頁面最上方選擇資料夾，就會自動存入。' };
+  }
+  window.addEventListener('mr-saved', e => { if (saved && e.detail.name === saved.name){ saved.where = e.detail.ok ? 'folder' : e.detail.folder ? 'fail' : 'download'; saved.folder = e.detail.folder; renderProgress(); } });
+  window.addEventListener('mr-research', () => { if (state.csv) renderProgress(); });
   /* 進度列與步驟 3 的完成狀態 */
   function renderProgress(){
     const has = !!state.csv, set = (n, t, cls) => {
@@ -1577,7 +1596,9 @@
     set(1, '已上傳 ' + s.N + ' 筆', 'done');
     set(2, state.cols.length + ' 欄，有效 ' + s.keep.length + ' 筆');
     set(3, (un.length ? '必做：' : '') + '已命名 ' + (total - un.length) + '／' + total + ' 題', un.length ? 'todo' : 'done');
-    set(4, un.length ? '請先完成步驟 3' : '可以下載');
+    const sv = saveState();
+    set(4, un.length ? '請先完成步驟 3' : sv.short, un.length ? '' : sv.done ? 'done' : 'todo');
+    document.getElementById('save-hint').innerHTML = '<div class="name-status ' + (sv.done ? 'notice-ok' : 'notice-warn') + '">' + sv.html + '</div>';
     sec.classList.toggle('must', un.length > 0);
     box.innerHTML = un.length
       ? '<div class="name-status notice-warn"><strong>還有 ' + un.length + ' 題沒有命名</strong>' + (un.length < total ? '（' + un.slice(0, 8).map(c => '欄' + c.no).join('、') + (un.length > 8 ? '⋯⋯' : '') + '）' : '') + '。請依下面 1、2、3 完成。</div>'
@@ -1905,7 +1926,10 @@
       ws3['!cols'] = [{ wch: 8 }, { wch: 14 }, { wch: 60 }, { wch: 6 }];
       XLSX.utils.book_append_sheet(wb, ws3, '題組');
       const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-      saveFile(base + '_' + dateStamp() + '.xlsx', new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      saved = { name: base + '_' + dateStamp() + '.xlsx', src: state.csvFileName, sig: saveSig(), where: 'download', folder: '', busy: true };
+      const cur = saved; setTimeout(() => { cur.busy = false; renderProgress(); }, 4000);
+      saveFile(saved.name, new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      renderProgress();
     }catch(err){
       console.error(err);
       toast('產生 Excel 檔時發生錯誤', 'error');

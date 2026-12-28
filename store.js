@@ -158,12 +158,16 @@
   /* ---------- 存檔 ---------- */
   async function save(name, blob, why) {
     if (!name || !blob || !ready) return;   // 尚未選資料夾時只照常下載
+    // 通知頁面存檔結果（ok：真的寫進電腦上的資料夾），頁面據此顯示「已存入資料夾」
+    const done = ok => window.dispatchEvent(new CustomEvent("mr-saved", { detail: { name, ok, folder: dir ? dir.name : "" } }));
     if (dir && !dirOK) await askPermission();
     try {
       if (dir && !dirOK) throw new Error("no permission");
       await writeCur(name, blob);
       toast((dir ? "已存入資料夾「" + dir.name + "」：" : "已存在這個瀏覽器內：") + name);
+      done(!!dir);
     } catch (e) {
+      done(false);
       try { await IDB.write(name, blob); toast("無法寫入資料夾，已暫存在瀏覽器內：" + name, true); }
       catch (e2) { toast("存檔失敗：" + name, true); }
     }
@@ -654,6 +658,7 @@
     if (!stEligible(e)) return false;     // 標示 data-nosave 的欄位（例如由資料檔設定決定者）不從研究紀錄帶回
     if (k.startsWith("r:")) { e = els.find(x => x.value === v); if (!e || e.checked) return false; e.checked = true; }
     else if (e.type === "checkbox") { if (e.checked === !!v) return false; e.checked = !!v; }
+    else if (e.tagName === "SELECT" && ![...e.options].some(o => o.value === String(v))) return false;   // 紀錄的選項不在目前的選單（例如還沒載入檔案時存下的空白工作表）
     else { if (e.value === v) return false; e.value = v; if (e.tagName === "SELECT" && e.value !== v) return false; }
     e.dispatchEvent(new Event("input", { bubbles: true }));
     e.dispatchEvent(new Event("change", { bubbles: true }));
