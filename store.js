@@ -208,7 +208,7 @@
   }
   document.addEventListener("change", e => {
     const t = e.target;
-    if (autoLoading || !t || t.type !== "file" || !t.files) return;
+    if (autoLoading || !t || t.type !== "file" || !t.files || t.hasAttribute("data-nokeep")) return;   // data-nokeep：由頁面自己決定存檔名稱
     keepUploads([...t.files]);
   }, true);
   document.addEventListener("drop", e => {

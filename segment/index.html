@@ -119,6 +119,11 @@ ol.steps{margin:0 0 12px;padding-left:22px;font-size:14px}
 .savebox{margin-top:18px;padding:12px 14px;border:1px dashed var(--border-strong);border-radius:8px;background:var(--surface-2)}
 .savebox h3{margin-top:0}
 .kit-h{margin-top:22px}
+.pe-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:20px}
+.pe-card canvas{display:block;width:100%;height:auto;border-radius:8px}
+.pe-file{display:inline-block;border:1px solid var(--border-strong);border-radius:8px;padding:6px 12px;cursor:pointer;font-size:14px;position:relative}
+.pe-file input{position:absolute;width:1px;height:1px;opacity:0}
+.pe-file:focus-within{outline:2px solid var(--accent)}
 .fa-cap{margin:8px 0 4px;font-weight:700}
 .fnames{display:grid;gap:8px;margin:8px 0}
 .fname{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:6px 12px;align-items:center;padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2)}
@@ -406,6 +411,7 @@ footer{margin-top:28px;color:var(--ink-faint);font-size:13px}
     <h3 class="kit-h">報告用圖表</h3>
     <p class="hint">以下圖表由本工具依分析結果產生，格式與數值不經 AI；欄名採用步驟 3 的區隔名稱，表2、表3 依步驟 4、5 的輪廓分析結果與顯著水準即時更新。表格按「複製」後可直接貼到 Word；若需要圖形，可使用圖表最下方的 AI 繪圖指令。</p>
     <div id="kit"></div>
+    <div id="persona-box" hidden></div>
     <h3>AI 報告指令：市場現況比較</h3>
     <p class="hint">以上方的市場區隔分析報告為基準，比較市場上現有的做法：逐一檢視各區隔是否已有品牌鎖定類似的消費者，其廣告與社群溝通訊息、產品線、價格與通路是否對應該區隔，最後整理市場空缺與建議。比較的主角是區隔，品牌只作為佐證的例子。請先在上方貼上市場區隔分析報告的 AI 回覆；指令須貼到具備網路搜尋功能的 AI 對話，每項市場做法都會附上來源與年份。</p>
     <label class="inline">搜尋時間範圍 <input type="text" id="mkt-range" value="近 2 年" style="width:8em"></label>
@@ -2036,6 +2042,7 @@ function drawPrompt2(){
   return L.join("\n");
 }
 function renderKit(){
+  if (window.Persona) window.Persona.render();
   const box=$("kit"); if (!box||!S.seg||!curRun()||!S.prof||S.prof.K!==curRun().k) return;
   const L=kitSig(), un=Array.from({length:curRun().k},(_,g)=>g).filter(g=>!(segNames()[g]||"").trim());
   let h='';
@@ -2424,10 +2431,15 @@ $("mkt-reply").addEventListener("input",renderMktPreview);
 $("btn-copy-k")&&$("btn-copy-k").addEventListener("click",()=>copyText($("k-prompt").textContent,"已複製群數決定指令"));
 $("btn-copy").addEventListener("click",()=>copyText($("prompt").textContent,"已複製因素分析報告指令"));
 $("btn-copy-shot").addEventListener("click",()=>copyText(SHOT_PROMPT,"已複製截圖版指令，請連同截圖貼到 AI 對話"));
-window.SegPage={S,esc,flabel,stamp,copyText};
+/* 各群命名因素負荷量最高的前 2 題（完整題目），供 persona 繪圖指令使用；和表3 的消費動機相同 */
+function motives(g){ const c=curRun(), mk=namingCells(c.C), FI=faInfo(), cc=c.C[g], fs=[]; for (let j=0;j<S.nf;j++) if (mk[g][j]) fs.push(j);
+  const neg=fs.length&&fs.every(j=>cc[j]<0), it=[].concat(...fs.sort((a,b)=>cc[b]-cc[a]).map(j=>FI.F[j].pos.slice(0,2).map(x=>String(x.c.stem||x.c.name).replace(/^\s*\d+\s*[.．、]\s*/,""))));
+  return neg?["這一群明顯不是因為這些原因而購買："+it.join("、")]:it; }
+window.SegPage={S,esc,flabel,stamp,copyText,curRun,slabel,kitT3Rows,T3_LOW,motives};
 })();
 </script>
 <script src="cluster-check.js"></script>
+<script src="persona.js"></script>
 <style>.toolbox-back.bottom{border-bottom:0;border-top:1px solid #ddd7c9;margin-top:24px}@media (prefers-color-scheme:dark){.toolbox-back.bottom{border-top-color:#373d33}}</style>
 <nav class="toolbox-back bottom"><a href="../">← 回行銷研究工具箱</a></nav>
 <script src="../store.js"></script>
