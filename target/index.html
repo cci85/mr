@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>目標市場選擇</title>
+<meta name="description" content="上傳市場區隔分析的資料檔，用多項準則比較各群的吸引力與競爭力，畫出區隔評估圖，檢查改變權重後排名是否穩定，並產生報告指令。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#f5f3ee; --surface:#ffffff; --surface-2:#faf8f3; --border:#ddd7c9; --border-strong:#c7bea9;
+  --ink:#232019; --ink-soft:#655e4d; --ink-faint:#8f886f;
+  --accent:#28594f; --accent-strong:#1b4139; --accent-soft:#e1ece7; --accent-contrast:#ffffff;
+  --warn:#95591b; --warn-soft:#f6ecda; --danger:#9c3b3b; --danger-soft:#f7e6e4;
+  --good:#3c6e3f; --good-soft:#e7f0e2; --pos:#1f6b55; --neg:#a24a3a;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141612; --surface:#1c1f1a; --surface-2:#20241e; --border:#373d33; --border-strong:#4a5140;
+    --ink:#eae7dc; --ink-soft:#b7b3a1; --ink-faint:#847e69;
+    --accent:#79bda7; --accent-strong:#9bd2bf; --accent-soft:#213b34; --accent-contrast:#0c1210;
+    --warn:#dba064; --warn-soft:#3b2c19; --danger:#e08e8e; --danger-soft:#3c2320;
+    --good:#94c286; --good-soft:#25361f; --pos:#8fd0b8; --neg:#ec9d8c;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141612; --surface:#1c1f1a; --surface-2:#20241e; --border:#373d33; --border-strong:#4a5140;
+  --ink:#eae7dc; --ink-soft:#b7b3a1; --ink-faint:#847e69;
+  --accent:#79bda7; --accent-strong:#9bd2bf; --accent-soft:#213b34; --accent-contrast:#0c1210;
+  --warn:#dba064; --warn-soft:#3b2c19; --danger:#e08e8e; --danger-soft:#3c2320;
+  --good:#94c286; --good-soft:#25361f; --pos:#8fd0b8; --neg:#ec9d8c;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;font-size:15px;line-height:1.7}
+.toolbox-back{display:block;padding:10px 16px;font:500 14px/1.4 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:#ffffffcc;border-bottom:1px solid #ddd7c9}
+.toolbox-back a{color:#28594f;text-decoration:none}
+.toolbox-back a:hover{text-decoration:underline}
+@media (prefers-color-scheme:dark){.toolbox-back{background:#1c1f1acc;border-bottom-color:#373d33}.toolbox-back a{color:#79bda7}}
+main{max-width:1080px;margin:0 auto;padding:32px 16px 64px}
+.eyebrow{margin:0 0 6px;font-size:12.5px;letter-spacing:.12em;color:var(--accent);font-weight:700}
+h1{font-family:"Noto Serif TC",serif;font-size:clamp(25px,4vw,32px);margin:0 0 8px}
+.lede{margin:0 0 24px;color:var(--ink-soft);max-width:70ch}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px 22px;margin-bottom:18px}
+.panel h2{font-family:"Noto Serif TC",serif;font-size:19px;margin:0 0 6px;display:flex;align-items:center;gap:10px}
+.step{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-contrast);font-family:"Noto Sans TC",sans-serif;font-size:14px;font-weight:700}
+.hint{color:var(--ink-soft);font-size:14px;margin:0 0 12px}
+.small{font-size:13px}
+h3{font-size:15.5px;margin:18px 0 8px;color:var(--accent-strong)}
+.dropzone{display:flex;align-items:center;justify-content:center;gap:10px;min-height:90px;border:2px dashed var(--border-strong);border-radius:10px;background:var(--surface-2);cursor:pointer;padding:14px;text-align:center;color:var(--ink-soft)}
+.dropzone.drag{border-color:var(--accent);background:var(--accent-soft)}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:10px 0}
+label.inline{display:inline-flex;align-items:center;gap:6px;font-size:14px}
+select,input[type=number]{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:5px 8px}
+input[type=number]{width:72px}
+button{font:inherit;font-size:14px;border-radius:7px;padding:7px 14px;border:1px solid var(--border-strong);background:var(--surface);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-contrast);border-color:var(--accent);font-weight:700}
+button.primary:disabled,button:disabled{opacity:.45;cursor:not-allowed}
+button.ghost{padding:3px 10px;font-size:13px}
+.groups{display:grid;gap:10px}
+.grp{border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--surface-2)}
+.grp-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px}
+.grp-head strong{font-size:14.5px}
+.tag{font-size:12px;color:var(--ink-faint);border:1px solid var(--border);border-radius:999px;padding:0 8px;background:var(--surface)}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:2px 14px}
+.items label{display:flex;gap:6px;align-items:flex-start;font-size:13.5px;line-height:1.5;padding:2px 0}
+.items label input{margin-top:3px}
+.items label span.stem{color:var(--ink-faint)}
+.notice{border-radius:8px;padding:9px 13px;font-size:14px;margin:10px 0}
+.notice.warn{background:var(--warn-soft);color:var(--warn)}
+.notice.bad{background:var(--danger-soft);color:var(--danger)}
+.notice.ok{background:var(--good-soft);color:var(--good)}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 4px}
+.stat{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:8px 14px;min-width:150px}
+.stat b{display:block;font-size:19px;color:var(--accent-strong);font-variant-numeric:tabular-nums}
+.stat span{font-size:12.5px;color:var(--ink-soft)}
+.table-scroll{overflow-x:auto;margin:6px 0}
+table{border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums;min-width:100%}
+th,td{padding:5px 9px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap}
+th{background:var(--surface-2);font-weight:700;color:var(--ink-soft)}
+th.l,td.l{text-align:left;white-space:normal;min-width:120px}
+td.stemcell{color:var(--ink-soft);font-size:12.5px;max-width:340px}
+tr.kept td{background:var(--accent-soft)}
+td.dom{font-weight:700;color:var(--accent-strong);background:var(--accent-soft)}
+td.cross{font-weight:700;color:var(--warn)}
+td.neg{font-weight:700;color:var(--danger)}
+td.low{color:var(--ink-faint)}
+td.flag{color:var(--warn)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--ink-soft);margin:4px 0 0}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+svg.scree{width:100%;max-width:560px;height:auto;display:block}
+svg.scree text{font-size:11px;fill:var(--ink-soft);font-family:inherit}
+pre.prompt{white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:13px;line-height:1.7;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin:8px 0 0;max-height:420px;overflow:auto}
+details summary{cursor:pointer;font-size:13.5px;color:var(--ink-soft);margin-top:10px}
+ol.steps{margin:0 0 12px;padding-left:22px;font-size:14px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.show{opacity:1}
+.faint{color:var(--ink-faint)}
+.chartbox{border:none}
+.chartbox svg{display:block;max-width:none}
+.fa1 td.c,.fa1 th{text-align:center;vertical-align:middle;white-space:nowrap}
+.fa1 td,.fa1 th{border:1px solid var(--border-strong)}
+.fa1 td.l{white-space:normal;min-width:260px}
+.fa1 td.wrap{white-space:normal;min-width:8em;max-width:16em}
+.namepaste textarea{display:block;width:100%;box-sizing:border-box;margin:8px 0 4px;font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--warn);border-radius:6px;background:var(--surface);color:var(--ink);resize:vertical}
+.namepaste textarea:focus{outline:2px solid var(--warn);outline-offset:1px}
+.savebox{margin-top:18px;padding:12px 14px;border:1px dashed var(--border-strong);border-radius:8px;background:var(--surface-2)}
+.savebox h3{margin-top:0}
+.kit-h{margin-top:22px}
+.fa-cap{margin:8px 0 4px;font-weight:700}
+.fnames{display:grid;gap:8px;margin:8px 0}
+.fname{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:6px 12px;align-items:center;padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2)}
+.fname label{font-size:14px}
+.fname label span{display:block;font-size:12.5px;color:var(--ink-faint)}
+@media (max-width:620px){.fname{grid-template-columns:minmax(0,1fr)}}
+input[type=text]{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:6px 9px;width:100%}
+textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:8px 10px;min-height:64px;resize:vertical}
+.replybox{margin:14px 0 0;padding:10px 13px;border:1px solid var(--border);border-radius:8px;font-size:14px}
+.replybox textarea{display:block;margin:8px 0 4px;min-height:260px;line-height:1.7}
+.kpick{display:flex;flex-wrap:wrap;gap:8px}
+.kpick label{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border-strong);border-radius:8px;padding:6px 12px;cursor:pointer;font-size:14px}
+.kpick label:has(input:checked){border-color:var(--accent);background:var(--accent-soft);font-weight:700}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin:8px 0}
+.chart{border:1px solid var(--border);border-radius:10px;padding:8px 10px;background:var(--surface-2)}
+.chart p{margin:0 0 2px;font-size:13px;font-weight:700;color:var(--ink-soft)}
+svg.mini{width:100%;max-width:380px;height:auto;display:block;margin:0 auto}
+svg.mini text{font-size:11px;fill:var(--ink-soft);font-family:inherit}
+td.pos{color:var(--pos)}
+td.neg{color:var(--neg)}
+td.max{font-weight:700;background:var(--accent-soft)}
+td.up{color:var(--pos);font-weight:700}
+td.down{color:var(--neg);font-weight:700}
+td.hi{font-weight:700;color:var(--accent-strong)}
+tr.total td{font-weight:700;background:var(--surface-2)}
+tr.sigrow td.l{font-weight:700}
+.testtxt{font-family:"Noto Sans TC",sans-serif;font-weight:400;font-size:13px;color:var(--ink-faint);margin-left:10px}
+.testtxt.sig{color:var(--accent-strong);font-weight:700}
+.stage{margin:34px 0 14px;padding-top:10px;border-top:2px solid var(--border);font-family:"Noto Serif TC",serif;font-size:21px;color:var(--accent-strong)}
+.stage small{display:block;font-family:"Noto Sans TC",sans-serif;font-size:13.5px;font-weight:400;color:var(--ink-soft)}
+footer{margin-top:28px;color:var(--ink-faint);font-size:13px}
+.mv{white-space:nowrap}
+.mv button{padding:0 6px;margin-left:3px;font-size:12px}
+.fname input{max-width:420px}
+.mapwrap{border:1px solid var(--border);border-radius:10px;background:#fff;overflow:auto;padding:4px}
+.mapwrap svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.mapwrap text.lab{cursor:grab;touch-action:none;user-select:none}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}
+.pair .grp select{width:100%}
+td.ok{color:var(--good);font-weight:700}
+td.bad{color:var(--danger);font-weight:700}
+td.mid{color:var(--warn);font-weight:700}
+td.up{color:var(--pos)}td.down{color:var(--neg)}
+table.txt td{white-space:normal;text-align:left;vertical-align:top;min-width:9em}
+table.txt th{text-align:left}
+.cr{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:8px 0;background:var(--surface-2)}
+.cr-h{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px 12px;align-items:center;margin-bottom:6px}
+.cr-g{display:flex;flex-wrap:wrap;gap:6px 16px;margin:6px 0}
+.gt td{white-space:normal;vertical-align:middle}.gt td:last-child{min-width:260px;width:50%}
+.fa1.st td{white-space:normal;min-width:9em;text-align:left}
+.tr{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr) 52px;gap:12px;align-items:center;margin:6px 0;font-size:14px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+@media (max-width:620px){.cr-h{grid-template-columns:minmax(0,1fr) auto}.cr-h input[type=text]{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<nav class="toolbox-back"><a href="../">← 回行銷研究工具箱</a></nav>
+<main>
+  <p class="eyebrow">行銷研究方法 · 統計分析</p>
+  <h1>目標市場選擇</h1>
+  <p class="lede">上傳市場區隔分析的資料檔，檢查各群能不能列入候選，再用多項準則比較「這一群值不值得經營」（吸引力）與「他們會不會選我們」（競爭力），畫出區隔評估圖，檢查改變權重後排名穩不穩定，最後寫成選擇與理由。所有計算都在瀏覽器中完成。</p>
+
+  <section class="panel" aria-labelledby="h1s">
+    <h2 id="h1s"><span class="step">1</span>上傳資料</h2>
+    <p class="hint">請用<a href="../segment/">市場區隔分析</a>步驟 3 的「下載集群分析資料檔」（檔名以 seg-cluster_ 開頭），檔案要有「集群」欄；先填好區隔名稱再下載，這裡就會自動帶入。</p>
+    <label class="dropzone" id="dropzone"><input type="file" id="file" accept=".xlsx" hidden><span id="dz-label">選擇或拖曳 Excel 檔案到這裡</span></label>
+    <div id="src-sum"></div>
+    <div hidden><input type="text" id="tg-state" aria-label="目標市場選擇的設定（紀錄）"></div>
+  </section>
+
+  <div id="results" hidden>
+  <section class="panel" aria-labelledby="h2s">
+    <h2 id="h2s"><span class="step">2</span>先看能不能列入候選</h2>
+    <p class="hint">六項條件是門檻，不是分數：不符合的群，不管吸引力多高都不應該選（Dolnicar et al., 2018）。「夠大」由網頁判斷，最低比例由公司決定；其他五項請寫下手上的證據。</p>
+    <div class="row"><label class="inline">「夠大」的最低比例 <input type="number" data-k="min" min="1" max="60" step="1"> %</label></div>
+    <div id="gate"></div>
+    <h3>不列入候選的群</h3>
+    <p class="hint">勾選後，這一群仍會顯示指數，但不參加排名。</p>
+    <div class="kpick" id="outs"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h3s">
+    <h2 id="h3s"><span class="step">3</span>選擇準則與權重</h2>
+    <p class="hint">網頁先帶入幾項常用的準則，請依公司的目標增加、刪除或修改。權重代表公司認為每一項有多重要，資料裡沒有答案，預設每項相同；合計不是 100 時，網頁會自動按比例換算。</p>
+    <details id="how"><summary>指數怎麼算</summary><div id="how-out"></div></details>
+    <h3>吸引力：這一群值不值得經營</h3>
+    <div id="crit-A"></div>
+    <h3>競爭力：他們會不會選我們</h3>
+    <div class="row"><label class="inline">我們的品牌 <select data-k="brand" id="sel-brand"></select></label></div>
+    <div id="crit-B"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h4s">
+    <h2 id="h4s"><span class="step">4</span>比較各群</h2>
+    <p class="hint">100 是全體平均。各群沒有顯著差別（p ≥ .10）的準則，每一群都給 100，避免把抽樣造成的小差距當成真的差別。</p>
+    <div id="res"></div>
+    <h3 id="map-h">圖1　區隔評估圖</h3>
+    <div class="table-scroll chartbox" id="map"></div>
+    <div class="row"><button type="button" data-act="copy">複製圖1（貼到 Word）</button><button type="button" data-act="dl">下載圖1 PNG</button></div>
+    <p class="hint small">橫軸是吸引力，縱軸是競爭力，兩條虛線是全體平均。愈靠右上方，兩項都愈高。圓的大小相同，因為問卷沒有利潤資料，人數多不等於利潤高。</p>
+  </section>
+
+  <section class="panel" aria-labelledby="h5s">
+    <h2 id="h5s"><span class="step">5</span>改變權重，排名會不會變</h2>
+    <p class="hint">權重是主觀的，所以要檢查換一組權重後結論還在不在。下表把每一項準則輪流加重到 60%，再輪流拿掉。</p>
+    <div id="sens"></div>
+    <h3>自己試試看</h3>
+    <p class="hint">拉動權重，看吸引力的排名怎麼變。這裡只是試算，不會改變步驟 3 的權重。</p>
+    <div id="try"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h6s">
+    <h2 id="h6s"><span class="step">6</span>選擇與理由</h2>
+    <p class="hint">指數只幫助討論，最後仍由團隊決定。</p>
+    <div id="sug"></div>
+    <div class="row"><label class="inline">優先候選 <select data-k="p1" id="sel-p1"></select></label><label class="inline">第二候選 <select data-k="p2" id="sel-p2"></select></label></div>
+    <label for="in-why">為什麼這樣選</label>
+    <textarea id="in-why" data-k="why" data-nosave rows="3" placeholder="例：家庭空間群的吸引力與競爭力都最高，而且改變權重後仍是第一。"></textarea>
+    <h3>階段性的策略意涵</h3>
+    <div id="strat"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h7s">
+    <h2 id="h7s"><span class="step">7</span>下載與 AI 報告指令</h2>
+    <div class="row"><button type="button" id="btn-xlsx">下載 Excel（全部表格）</button><button type="button" class="primary" id="btn-copy-prompt">複製目標市場選擇報告指令</button></div>
+    <details><summary>檢視指令內容</summary><pre class="prompt" id="prompt-out"></pre></details>
+    <div class="replybox">
+      <b>貼上 AI 回覆</b>　把 AI 的完整回覆貼在下方，可以直接修改；按「下載 Word 報告」就會把表格和圖放進報告。
+      <textarea id="ai-reply" rows="14" placeholder="貼上 AI 的完整回覆"></textarea>
+      <div class="row"><button type="button" class="primary" id="btn-docx">下載 Word 報告（.docx）</button><span class="small" id="ai-reply-msg"></span></div>
+    </div>
+    <details><summary>參考文獻</summary><ul class="small">
+      <li>Dolnicar, S., Grün, B., &amp; Leisch, F. (2018). <i>Market segmentation analysis: Understanding it, doing it, and making it useful</i>. Springer.</li>
+      <li>Sarstedt, M., &amp; Mooi, E. (2019). <i>A concise guide to market research</i> (3rd ed.). Springer.</li>
+    </ul></details>
+  </section>
+  </div>
+  <footer>所有計算都在您的瀏覽器中完成，資料不會上傳。本工具不使用 AI 服務；報告由您把指令貼到自己的 AI 對話中產生。</footer>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="../docx-report.js"></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function toast(m){ const t=$("toast"); t.textContent=m; t.classList.add("show"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("show"),2200); }
+function pct1(x){ return (x*100).toFixed(1)+"%"; }
+function d3(x,k){ if (x==null||!isFinite(x)) return "—"; let t=x.toFixed(k||3); if (/^-0\.?0*$/.test(t)) t=t.slice(1); return t.replace(/^(-?)0(?=\.)/,"$1").replace("-","−"); }
+function pTxt(p){ return p<.001?"< .001":d3(p,p<.0095?4:3); }
+function lgam(x){ const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,.001208650973866179,-.000005395239384953]; let y=x, t=x+5.5; t-=(x+.5)*Math.log(t); let s=1.000000000190015; c.forEach(k=>{ s+=k/++y; }); return -t+Math.log(2.5066282746310005*s/x); }
+function betaI(a,b,x){ /* 正規化不完全 Beta 函數（連分數） */
+  if (x<=0) return 0; if (x>=1) return 1;
+  const f=Math.exp(lgam(a+b)-lgam(a)-lgam(b)+a*Math.log(x)+b*Math.log(1-x));
+  const cf=(a,b,x)=>{ const T=1e-300; let c=1, d=1-(a+b)*x/(a+1); if (Math.abs(d)<T) d=T; d=1/d; let h=d;
+    for (let m=1;m<=500;m++){ const m2=2*m; let q=m*(b-m)*x/((a-1+m2)*(a+m2)); d=1+q*d; if (Math.abs(d)<T) d=T; c=1+q/c; if (Math.abs(c)<T) c=T; d=1/d; h*=d*c;
+      q=-(a+m)*(a+b+m)*x/((a+m2)*(a+1+m2)); d=1+q*d; if (Math.abs(d)<T) d=T; c=1+q/c; if (Math.abs(c)<T) c=T; d=1/d; const e=d*c; h*=e; if (Math.abs(e-1)<1e-14) break; } return h; };
+  return x<(a+1)/(a+b+2)?f*cf(a,b,x)/a:1-f*cf(b,a,1-x)/b;
+}
+const pF=(F,d1,d2)=>F<=0?1:betaI(d2/2,d1/2,d2/(d2+d1*F));
+const FONT="font-family=\"'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif\"";
+const tw=(t,fs)=>[...String(t)].reduce((a,c)=>a+(/[\x00-\xff]/.test(c)?.58:1),0)*fs;
+function svgToPng(svg,cb){
+  const img=new Image(), m=/width="(\d+)" height="(\d+)"/.exec(svg), w=+m[1], h=+m[2], k=3;
+  img.onload=()=>{ const c=document.createElement("canvas"); c.width=w*k; c.height=h*k; const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(img,0,0,c.width,c.height); c.toBlob(cb,"image/png"); };
+  img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
+}
+const W_STYLE=(extra)=>"font-family:'Times New Roman','新細明體',serif;font-size:12pt;color:#000;padding:2pt 6pt;vertical-align:middle;border:1px solid #000;"+(extra||"");
+function tblHTML(d,word){
+  const td=(t,al)=>word?'<td style="'+W_STYLE("text-align:"+al+";")+'">'+t+'</td>':'<td class="'+(al==="left"?"l":"c")+'">'+t+'</td>';
+  const th=t=>word?'<th style="'+W_STYLE("text-align:center;font-weight:normal;")+'">'+t+'</th>':'<th>'+t+'</th>';
+  return '<table'+(word?' style="border-collapse:collapse;border:1px solid #000;"':' class="fa1"')+'><thead><tr>'+d[0].map(th).join("")+'</tr></thead><tbody>'+d.slice(1).map(r=>'<tr>'+r.map((c,i)=>td(esc(c),i?"center":"left")).join("")+'</tr>').join("")+'</tbody></table>';
+}
+async function copyHTML(full,name){
+  const box=document.createElement("div"); box.innerHTML=full; const text=box.innerText;
+  try{ await navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([full],{type:"text/html"}),"text/plain":new Blob([text],{type:"text/plain"})})]); toast("已複製"+name+"，可直接貼到 Word"); }
+  catch(e){ box.style.position="fixed"; box.style.left="-9999px"; document.body.appendChild(box); const rg=document.createRange(); rg.selectNodeContents(box); const sel=getSelection(); sel.removeAllRanges(); sel.addRange(rg); try{ document.execCommand("copy"); toast("已複製"+name); }catch(_){ toast("複製失敗，請手動選取"); } sel.removeAllRanges(); box.remove(); }
+}
+const FS="font-family:'Times New Roman','新細明體',serif;";
+
+const ALPHA=.10, LV={"-1":80,"0":100,"1":120}, LVT={"-1":"比平均不利","0":"差不多","1":"比平均有利"};
+const GATES=[["同質","同一群的人彼此相似","例：市場區隔分析的平均輪廓係數，說明各群重疊的程度"],["有區別","和其他群的人明顯不同","例：各群最重視的動機不同，多數輪廓變數有顯著差別"],["夠大","人數多到值得另外設計行銷組合",""],["符合公司的能力","公司有能力滿足這一群的需要","例：這一群最想要的特質，我們的產品做不做得到"],["可以辨認","能在市場上認出這些人","例：年齡、家庭狀況等看得見的特徵有差別"],["可以接觸","有方法和這些人接觸","例：這一群的資訊來源有沒有特別集中"]];
+const GS={"":"還沒判斷",y:"通過",t:"暫時通過",n:"不通過"};
+const OWN={A:["市場成長性","利潤","競爭者多寡"],B:["通路能不能接觸到","公司能不能滿足需要"]};
+const S={file:"",stem:"",headers:[],rows:[],cols:[],groups:{},G:[],lab:[],brands:[],st:null,R:null};
+
+/* ---------- 統計 ---------- */
+function pChi(x,df){ /* 卡方右尾：不完全 Gamma */
+  const a=df/2, z=x/2; if (z<=0) return 1; const g=lgam(a);
+  if (z<a+1){ let s=1/a, t=s; for (let n=1;n<500;n++){ t*=z/(a+n); s+=t; if (t<s*1e-15) break; } return 1-s*Math.exp(-z+a*Math.log(z)-g); }
+  let b=z+1-a, c=1e300, d=1/b, h=d; for (let i=1;i<500;i++){ const an=-i*(i-a); b+=2; d=an*d+b; if (Math.abs(d)<1e-300) d=1e-300; c=b+an/c; if (Math.abs(c)<1e-300) c=1e-300; d=1/d; const e=d*c; h*=e; if (Math.abs(e-1)<1e-15) break; }
+  return Math.exp(-z+a*Math.log(z)-g)*h; }
+function testProp(y,n){ const Y=y.reduce((a,b)=>a+b,0), N=n.reduce((a,b)=>a+b,0), p=Y/N; if (!(p>0&&p<1)) return 1; let x=0; y.forEach((v,g)=>{ if (n[g]) x+=(v-n[g]*p)**2/(n[g]*p*(1-p)); }); return pChi(x,n.filter(v=>v>0).length-1); }
+function testMean(L){ const A=L.filter(a=>a.length>0), N=A.reduce((s,a)=>s+a.length,0), k=A.length, all=[].concat(...A), m=all.reduce((a,b)=>a+b,0)/N; let b=0, w=0; A.forEach(a=>{ const q=a.reduce((x,y)=>x+y,0)/a.length; b+=a.length*(q-m)**2; a.forEach(v=>w+=(v-q)**2); }); return w>0?pF((b/(k-1))/(w/(N-k)),k-1,N-k):1; }
+
+/* ---------- 讀檔 ---------- */
+const aoaOf=(wb,n)=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:"",raw:true,blankrows:false});
+const num=v=>{ if (v===""||v==null) return null; const x=Number(v); return isFinite(x)?x:null; }, has=v=>String(v==null?"":v).trim()!=="";
+const lead=t=>{ const m=/^\s*(\d+)\s*[.．、)）]/.exec(t); return m?+m[1]:null; }, bare=t=>String(t).replace(/^\s*\d+\s*[.．、)）]\s*/,"")||String(t), norm=t=>String(t).toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]/g,"");
+function readFile(f){ if (typeof XLSX==="undefined"){ toast("Excel 解析功能載入失敗，請檢查網路連線"); return; }
+  const rd=new FileReader(); rd.onload=()=>{ try{ S.file=f.name; load(XLSX.read(new Uint8Array(rd.result),{type:"array"})); }catch(e){ console.error(e); toast("無法讀取這個檔案"); } }; rd.readAsArrayBuffer(f); }
+function load(wb){
+  const aoa=aoaOf(wb,wb.SheetNames.includes("資料")?"資料":wb.SheetNames[0]); S.headers=(aoa[0]||[]).map(h=>String(h).trim());
+  const gi=S.headers.indexOf("集群"), ni=S.headers.indexOf("區隔名稱"), bad=m=>{ $("src-sum").innerHTML='<div class="notice bad">'+m+'</div>'; $("results").hidden=true; S.st=null; S.R=null; };
+  $("dz-label").textContent="已載入："+S.file; S.rows=[]; S.R=null;
+  if (gi<0) return bad("這個檔案沒有「集群」欄。請先完成<a href=\"../segment/\">市場區隔分析</a>，再按步驟 3 的「下載集群分析資料檔」。");
+  const rows=aoa.slice(1).filter(r=>num(r[gi])>=1), K=Math.max(...rows.map(r=>num(r[gi]))); if (!(K>=2)) return bad("「集群」欄至少要有兩群。");
+  S.rows=rows; S.lab=rows.map(r=>num(r[gi])-1);
+  S.G=Array.from({length:K},(_,g)=>{ const r=ni<0?null:rows.find((x,i)=>S.lab[i]===g&&has(x[ni])); return {name:r?String(r[ni]).trim():"集群"+(g+1),n:S.lab.filter(l=>l===g).length}; });
+  S.groups={}; if (wb.Sheets["題組"]) aoaOf(wb,"題組").slice(1).forEach(r=>{ const c=String(r[0]||"").trim(), n=String(r[1]||"").trim(); if (c&&n) S.groups[c]=n; });
+  const skip=new Set(["集群","區隔名稱","id","資料來源","時間戳記"]); ["分析設定","因素分析設定"].forEach(n=>{ if (!wb.Sheets[n]) return; const r=aoaOf(wb,n).find(r=>String(r[0]).trim()==="設定代碼"); try{ const c=JSON.parse(r[1]); (c.added||[]).forEach(h=>skip.add(h)); if (c.efa) (c.efa.factors||[]).forEach(f=>skip.add(f.col)); (c.fnames||[]).forEach(h=>h&&skip.add(h)); }catch(e){} });
+  buildCols(skip); findBrands();
+  S.stem=S.file.replace(/\.[^.]+$/,"")+"|"+K+"|"+S.G.map(g=>g.n).join(",");
+  const un=S.G.filter(g=>/^集群\d+$/.test(g.name)).length;
+  $("src-sum").innerHTML='<div class="notice '+(un?"warn":"ok")+'">讀取 '+rows.length+' 人、'+K+' 群：'+S.G.map(g=>esc(g.name)+' '+g.n+' 人').join("、")+'。'+(un?'還有群沒有命名，請回市場區隔分析填入區隔名稱後重新下載。':'')+'</div>';
+  S.st=fromField()||defaults(); $("results").hidden=false; draw();
+}
+function buildCols(skip){
+  S.cols=[]; S.headers.forEach((h,ci)=>{ if (!h||skip.has(h)) return; const v=S.rows.map(r=>r[ci]).filter(has); if (v.length<S.rows.length*.3) return;
+    const x=v.map(num), code=/^([A-Za-z]+)(\d*)(_?)(.*)$/.exec(h), c={ci,h,pf:code?code[1]:"",no:code?code[2]:"",us:!!(code&&code[3]),rest:code&&code[4]?code[4].replace(/^[\s_]+/,""):h};
+    if (code&&!code[2]&&!code[3]){ c.pf=""; c.rest=h; }
+    if (x.every(q=>q===0||q===1)) c.t="bin"; else if (x.every(q=>q!==null)){ if (Math.min(...x)<0||new Set(x).size<2) return; c.t="num"; }
+    else { const u=[...new Set(v.map(q=>String(q).trim()))]; if (u.length>12||u.length<2) return; c.t="cat"; c.lv=u.sort((a,b)=>(lead(a)??99)-(lead(b)??99)||(a<b?-1:1)); }
+    S.cols.push(c); });
+}
+const col=h=>S.cols.find(c=>c.h===h);
+/* 品牌：每個品牌各有一組題目（B1RAV4、B1_省油、B1滿意度）；沒有時用「考慮過／買過的品牌」複選題的選項 */
+const mcTitle=c=>S.groups[c.pf+c.no]||S.groups[c.pf]||("代碼 "+c.pf);
+function findBrands(){
+  const m=new Map(); S.cols.filter(c=>c.us&&c.no&&c.t==="bin").forEach(c=>{ const k=c.pf+c.no; if (!m.has(k)) m.set(k,null); });
+  const pf={}; m.forEach((_,k)=>{ const p=k.replace(/\d+$/,""); pf[p]=(pf[p]||0)+1; });
+  S.brands=[...m.keys()].filter(k=>pf[k.replace(/\d+$/,"")]>1).map(k=>{ const q=S.cols.find(c=>c.t==="bin"&&!c.us&&c.pf+c.no===k); return {k,name:q?q.rest:k}; });
+  if (!S.brands.length){ const g=S.cols.filter(c=>c.t==="bin"&&c.us&&/品牌|車款|考慮|喝過|買過|購買過|使用過|業者|店/.test(mcTitle(c))), p=g.length?g[0].pf:""; S.brands=g.filter(c=>c.pf===p).map(c=>({k:c.h,name:c.rest,opt:true})); }
+}
+const brand=()=>S.brands.find(b=>b.k===S.st.brand);
+/* 可以選的資料準則：[分組, 值, 顯示名稱] */
+function options(ax){
+  const O=[], b=brand();
+  if (ax==="A") O.push(["","size","群的大小（人數比例）"]);
+  if (ax==="B"){ if (!b) return O; S.cols.filter(c=>c.t==="bin"&&c.us&&!c.no&&norm(c.rest)===norm(b.name)).forEach(c=>O.push([b.name,c.h,mcTitle(c)+"："+c.rest])); if (!b.opt) S.cols.filter(c=>c.pf+c.no===b.k&&c.t!=="cat").forEach(c=>O.push([b.name,c.h,b.name+"："+(c.us?"聯想到「"+c.rest+"」":norm(c.rest)===norm(b.name)?mcTitle(c):c.rest)])); return O; }
+  const bk=new Set(S.brands.map(x=>x.k));
+  S.cols.filter(c=>c.t==="cat").forEach(c=>O.push(["單選題",c.h,c.h])); S.cols.filter(c=>c.t==="num"&&!bk.has(c.pf+c.no)).forEach(c=>O.push(["量表題",c.h,c.h])); S.cols.filter(c=>c.t==="bin"&&!bk.has(c.pf+c.no)&&!bk.has(c.h)).forEach(c=>O.push([c.us?mcTitle(c):"其他",c.h,(c.us?mcTitle(c)+"：":"")+c.rest]));
+  return O;
+}
+
+/* ---------- 設定（存在一個欄位，由研究紀錄帶回） ---------- */
+let uid=1; const G0=()=>S.G.map(()=>0);
+function mk(kind,h,name){ const c=h&&h!=="size"?col(h):null, x={id:uid++,kind,h:h||"",name,w:0}; if (c&&c.t==="cat") x.cats=c.lv.slice(Math.floor(c.lv.length/2)); if (c&&c.t==="num") x.mode="mean"; if (kind==="own"){ x.lv=G0(); x.why=""; } return x; }
+const even=L=>L.forEach((c,i)=>{ const b=Math.floor(100/L.length); c.w=b+(i<100-b*L.length?1:0); });
+function defB(){ const b=brand(), O=options("B"), L=[]; const a=O.find(o=>/考慮/.test(o[2])&&col(o[1]).us)||O.find(o=>col(o[1]).t==="bin"&&!col(o[1]).no); if (a) L.push(mk("data",a[1],a[2].replace("：","").replace(/車款|品牌/,"")||a[2])); const q=O.find(o=>col(o[1]).t==="num"&&/購買|再購/.test(o[2])); if (q) L.push(mk("data",q[1],q[2].replace("：","的"))); even(L); return L; }
+function defaults(){
+  const st=S.st={sig:S.stem,min:15,gate:GATES.map(()=>({s:"",t:""})),out:G0(),brand:"",A:[],B:[],p1:"",p2:"",why:""};
+  st.A.push(mk("data","size","群的大小"));
+  const bud=S.cols.find(c=>c.t==="cat"&&/預算|花費|消費金額|願意支付/.test(c.h))||S.cols.find(c=>c.t==="cat"&&/所得|收入/.test(c.h)); if (bud) st.A.push(mk("data",bud.h,bud.h+"較高"));
+  const bk=new Set(S.brands.map(x=>x.k)), it=S.cols.find(c=>c.t==="num"&&!bk.has(c.pf+c.no)&&/意願|可能性/.test(c.h)); if (it) st.A.push(mk("data",it.h,"整體購買意願"));
+  even(st.A); return st;
+}
+function fromField(){ try{ const s=JSON.parse($("tg-state").value); if (s&&s.sig===S.stem&&Array.isArray(s.A)&&Array.isArray(s.B)){ s.A=s.A.filter(okC); s.B=s.B.filter(okC); uid=1+Math.max(0,...s.A.concat(s.B).map(c=>c.id)); return s; } }catch(e){} return null; }
+const okC=c=>c.kind==="own"||c.h==="size"||!!col(c.h);
+function save(){ const v=JSON.stringify(S.st), f=$("tg-state"); if (f.value===v) return; f.value=v; f.dataset.self="1"; f.dispatchEvent(new Event("input",{bubbles:true})); delete f.dataset.self; }
+$("tg-state").addEventListener("input",e=>{ if (e.target.dataset.self||!S.rows.length) return; const s=fromField(); if (s){ S.st=s; draw(); } });
+
+/* ---------- 計算 ---------- */
+function calc(c){
+  const K=S.G.length, N=S.rows.length;
+  if (c.kind==="own") return {idx:c.lv.map(v=>LV[v]),txt:c.lv.map(v=>LVT[v]),all:"—",p:null,own:true};
+  if (c.h==="size") return {idx:S.G.map(g=>g.n/N*K*100),txt:S.G.map(g=>pct1(g.n/N)),all:pct1(1/K),p:null,size:true};
+  const q=col(c.h), L=S.G.map(()=>[]); S.rows.forEach((r,i)=>{ if (has(r[q.ci])) L[S.lab[i]].push(r[q.ci]); });
+  if (q.t==="num"&&c.mode!=="top"){ const X=L.map(a=>a.map(Number)), m=X.map(a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null), A=[].concat(...X), all=A.reduce((x,y)=>x+y,0)/A.length, p=testMean(X); return fin(m,all,p,v=>v.toFixed(2)); }
+  const mx=q.t==="num"?Math.max(...[].concat(...L).map(Number)):0, hit=v=>q.t==="bin"?+(Number(v)===1):q.t==="num"?+(Number(v)>=mx-1):+(c.cats||[]).includes(String(v).trim());
+  const y=L.map(a=>a.reduce((s,v)=>s+hit(v),0)), n=L.map(a=>a.length), all=y.reduce((a,b)=>a+b,0)/n.reduce((a,b)=>a+b,0); return fin(y.map((v,g)=>n[g]?v/n[g]:null),all,testProp(y,n),pct1);
+}
+function fin(v,all,p,f){ const sig=p<ALPHA&&all>0; return {idx:v.map(x=>sig&&x!=null?x/all*100:100),raw:v,rawAll:all,txt:v.map(x=>x==null?"—":f(x)),all:f(all),p,ns:!sig}; }
+const wsum=L=>L.reduce((s,c)=>s+Math.max(0,+c.w||0),0), wn=(L,W)=>{ const w=W||L.map(c=>Math.max(0,+c.w||0)), s=w.reduce((a,b)=>a+b,0); return w.map(x=>s?x/s:1/w.length); };
+const total=(C,w)=>S.G.map((_,g)=>C.reduce((s,r,i)=>s+r.idx[g]*w[i],0));
+const inn=()=>S.G.map((_,g)=>g).filter(g=>!S.st.out[g]);
+const rank=T=>inn().sort((a,b)=>T[b]-T[a]);
+function compute(){ const R={}; ["A","B"].forEach(ax=>{ const L=S.st[ax]; if (!L.length) return; const C=L.map(calc), w=wn(L); R[ax]={L,C,w,T:total(C,w)}; }); S.R=R; return R; }
+const r0=x=>String(Math.round(x));
+/* 排名文字：四捨五入後相同的視為並列，用「＝」連接 */
+const rkTxt=T=>rank(T).map((g,i,a)=>(i?(r0(T[g])===r0(T[a[i-1]])?" ＝ ":" > "):"")+S.G[g].name).join("");
+const tier=(txt,k)=>(txt.split(" > ")[k]||"").split(" ＝ ");
+
+/* ---------- 畫面 ---------- */
+const axn={A:"吸引力",B:"競爭力"};
+function draw(){ $("sel-brand").innerHTML='<option value="">（請選擇）</option>'+S.brands.map(b=>'<option value="'+esc(b.k)+'">'+esc(b.name)+'</option>').join(""); $("sel-brand").value=S.st.brand; document.querySelector('[data-k="min"]').value=S.st.min; $("in-why").value=S.st.why; drawGate(); drawCrit("A"); drawCrit("B"); refresh(); }
+function drawGate(){ const small=()=>{ const m=S.G.reduce((a,b)=>b.n<a.n?b:a), p=m.n/S.rows.length*100, ok=p>=S.st.min; return [ok?"y":"n","最小的「"+m.name+"」占 "+p.toFixed(1)+"%，"+(ok?"高於":"低於")+"最低標準 "+S.st.min+"%"+(ok?"":"；低於標準的群應不列入候選")]; };
+  $("gate").innerHTML='<div class="table-scroll"><table class="gt"><thead><tr><th class="l">條件</th><th class="l">意思</th><th class="l">判斷</th><th class="l">手上的證據</th></tr></thead><tbody>'+GATES.map((g,i)=>{ if (i===2){ const s=small(); S.st.gate[2]={s:s[0],t:s[1]}; return '<tr><td class="l"><b>'+g[0]+'</b></td><td class="l">'+g[1]+'</td><td class="l">'+GS[s[0]]+'</td><td class="l">'+esc(s[1])+'</td></tr>'; }
+    const s=S.st.gate[i]; return '<tr><td class="l"><b>'+g[0]+'</b></td><td class="l">'+g[1]+'</td><td class="l"><select data-nosave data-gs="'+i+'" aria-label="'+g[0]+'的判斷">'+Object.keys(GS).map(k=>'<option value="'+k+'"'+(k===s.s?" selected":"")+'>'+GS[k]+'</option>').join("")+'</select></td><td class="l"><input type="text" data-nosave data-gt="'+i+'" aria-label="'+g[0]+'的證據" placeholder="'+esc(g[2])+'" value="'+esc(s.t)+'"></td></tr>'; }).join("")+'</tbody></table></div>';
+  $("outs").innerHTML=S.G.map((g,i)=>'<label><input type="checkbox" data-nosave data-out="'+i+'"'+(S.st.out[i]?" checked":"")+'>'+esc(g.name)+'（'+pct1(g.n/S.rows.length)+'）</label>').join("");
+}
+function drawCrit(ax){
+  const L=S.st[ax], q=c=>c.h!=="size"&&c.kind!=="own"?col(c.h):null;
+  let h=ax==="B"&&!S.st.brand?'<div class="notice warn">請先選擇我們的品牌，網頁才能帶入競爭力的準則。</div>':"";
+  h+=L.map((c,i)=>{ const v=q(c); return '<div class="cr"><div class="cr-h"><input type="text" data-nosave data-c="'+ax+'|'+i+'|name" aria-label="準則名稱" value="'+esc(c.name)+'"><label class="inline">權重 <input type="number" data-nosave min="0" max="100" step="1" data-c="'+ax+'|'+i+'|w" value="'+c.w+'"> %</label><button type="button" class="ghost" data-del="'+ax+'|'+i+'">刪除</button></div><div class="small">'
+    +(c.kind==="own"?'<span class="tag">問卷沒有的準則</span> 「競爭者多寡」這類愈少愈好的項目，請以「對我們有利」來選。<div class="cr-g">'+S.G.map((g,k)=>'<label class="inline">'+esc(g.name)+' <select data-nosave data-c="'+ax+'|'+i+'|lv|'+k+'">'+["-1","0","1"].map(x=>'<option value="'+x+'"'+(String(c.lv[k])===x?" selected":"")+'>'+LVT[x]+'（'+LV[x]+'）</option>').join("")+'</select></label>').join("")+'</div><input type="text" data-nosave data-c="'+ax+'|'+i+'|why" aria-label="依據" placeholder="依據：資料來源、年份，或為什麼這樣判斷" value="'+esc(c.why)+'"><span class="wy" data-wy="'+ax+'|'+i+'"></span>'
+     :'<span class="tag">問卷資料</span> '+esc(c.h==="size"?"占受訪者的比例":c.h)+(v&&v.t==="cat"?'，計算屬於下列類別的比例：<div class="cr-g">'+v.lv.map(x=>'<label class="inline"><input type="checkbox" data-nosave data-cat="'+ax+'|'+i+'" value="'+esc(x)+'"'+(c.cats.includes(x)?" checked":"")+'>'+esc(bare(x))+'</label>').join("")+'</div>':v&&v.t==="num"?'，<label class="inline">計算 <select data-nosave data-c="'+ax+'|'+i+'|mode"><option value="mean"'+(c.mode!=="top"?" selected":"")+'>平均數</option><option value="top"'+(c.mode==="top"?" selected":"")+'>給最高兩級分數的比例</option></select></label>':c.h==="size"?"":"，計算勾選的比例"))
+    +'</div></div>'; }).join("");
+  const used=new Set(L.map(c=>c.h)), O=options(ax).filter(o=>!used.has(o[1])||(col(o[1])&&col(o[1]).t==="cat")), gs=[...new Set(O.map(o=>o[0]))];
+  h+='<div class="row"><select data-nosave data-add="'+ax+'" aria-label="加入'+axn[ax]+'準則"><option value="">＋ 加入準則…</option>'+gs.map(g=>{ const x=O.filter(o=>o[0]===g).map(o=>'<option value="'+esc(o[1])+'">'+esc(o[2])+'</option>').join(""); return g?'<optgroup label="'+esc(g)+'">'+x+'</optgroup>':x; }).join("")+'<optgroup label="問卷沒有，要另外查">'+OWN[ax].map(n=>'<option value="own:'+n+'">'+n+'</option>').join("")+'<option value="own:">其他（自己填名稱）</option></optgroup></select><button type="button" class="ghost" data-even="'+ax+'">權重改成每項相同</button><span class="small" data-sum="'+ax+'"></span></div>';
+  $("crit-"+ax).innerHTML=h;
+}
+const cellTxt=(r,g)=>r.own?r.txt[g]+"（"+r0(r.idx[g])+"）":r.txt[g]+"（"+r0(r.idx[g])+"）";
+const TB={
+  gate:()=>[["條件","判斷","證據"]].concat(GATES.map((g,i)=>[g[0],GS[S.st.gate[i].s],S.st.gate[i].t||"（尚未填寫）"])),
+  ax:ax=>{ const R=S.R[ax]; return [["準則","權重"].concat(S.G.map(g=>g.name),["全體","p"])].concat(R.L.map((c,i)=>{ const r=R.C[i]; return [c.name||"（未命名）",Math.round(R.w[i]*100)+"%"].concat(S.G.map((_,g)=>cellTxt(r,g)),[r.all,r.p==null?"—":pTxt(r.p)]); }),[[axn[ax]+"指數","100%"].concat(R.T.map(r0),["100","—"])]); },
+  sens:ax=>{ const R=S.R[ax], rows=[["目前的權重"].concat(R.T.map(r0),[rkTxt(R.T)])]; if (R.L.length>1) R.L.forEach((c,i)=>{ const o=R.w.reduce((s,w,j)=>s+(j===i?0:w),0), W=R.w.map((w,j)=>j===i?.6:o?w/o*.4:.4/(R.w.length-1)), T=total(R.C,W); rows.push(["「"+c.name+"」加重到 60%"].concat(T.map(r0),[rkTxt(T)])); });
+    if (R.L.length>1) R.L.forEach((c,i)=>{ const W=wn(R.L,R.w.map((w,j)=>j===i?0:w)); if (!R.w.some((w,j)=>j!==i&&w>0)) return; const T=total(R.C,W); rows.push(["拿掉「"+c.name+"」"].concat(T.map(r0),[rkTxt(T)])); }); return [["權重"].concat(S.G.map(g=>g.name),["排名"])].concat(rows); },
+  strat:()=>{ const b=(brand()||{}).name||"我們的品牌"; return [["群","從指數看到的","現在可以說的","還不能說的","下一步怎麼核對"]].concat(S.G.map((g,i)=>{ const a=S.R.A.T[i], c=S.R.B.T[i], hi=Math.round(a)>100, hb=Math.round(c)>100, s="吸引力 "+r0(a)+"、競爭力 "+r0(c); if (S.st.out[i]) return [g.name,s,"不符合淘汰條件，不列入候選","不能說這一群沒有價值","公司條件改變時再重新檢查"];
+    return [g.name,s].concat(hi&&hb?["值得經營，"+b+"也有機會，可以列為優先候選","不能說他們一定會買"+b,"用知覺定位分析比較"+b+"和競爭者，找出該主打的特質"]:hi?["值得經營，但"+b+"目前沒有優勢，要先改善再投入","不能說"+b+"爭取不到這一群","找出他們重視、而"+b+"表現不好的特質"]:hb?[b+"有機會，但這一群的吸引力不高，可以先小規模測試","不能說這一群不值得經營","估計利潤與成長性，再決定要不要投入"]:["目前不列為優先","不能說他們不會買"+b+"，也不能說這一群沒有價值","定期用相同的題目追蹤，看有沒有改變"]); })); }
+};
+const CAP={gate:"表1　目標市場的淘汰條件",A:"表2　各群的吸引力",B:"表3　各群的競爭力",sA:"表4　改變權重後的吸引力排名",sB:"表5　改變權重後的競爭力排名"};
+const N_AX="註：每格是原始數字，括號內是指數（全體平均 = 100）。各群沒有顯著差別（p ≥ .10）的準則，指數一律為 100。指數與「比平均不利 80、差不多 100、比平均有利 120」的換算是行銷研究工具箱的設計。";
+const btn=k=>'<div class="row"><button type="button" data-tb="'+k+'">複製'+CAP[k].split("　")[0]+'（貼到 Word）</button></div>', shown=d=>'<div class="table-scroll">'+tblHTML(d,false)+'</div>', cap=k=>'<p class="fa-cap">'+esc(CAP[k])+'</p>';
+const get=k=>k==="gate"?TB.gate():k==="A"||k==="B"?TB.ax(k):TB.sens(k.slice(1));
+function refresh(){
+  const R=compute(), both=R.A&&R.B;
+  ["A","B"].forEach(ax=>{ const s=wsum(S.st[ax]), e=document.querySelector('[data-sum="'+ax+'"]'); if (e) e.textContent=S.st[ax].length?"權重合計 "+s+"%"+(s===100?"":s?"，計算時會自動換算成 100%":"，請至少給一項權重；目前先當成每項相同"):""; });
+  document.querySelectorAll("[data-wy]").forEach(e=>{ const [ax,i]=e.dataset.wy.split("|"), c=S.st[ax][+i]; e.innerHTML=c&&!c.why.trim()&&c.lv.some(v=>v!=0)?'<span style="color:var(--warn)">還沒有寫依據，這一項只是推測。</span>':""; });
+  $("res").innerHTML=(R.A?cap("A")+shown(TB.ax("A"))+btn("A"):'<div class="notice warn">吸引力至少要有一項準則。</div>')+(R.B?cap("B")+shown(TB.ax("B"))+btn("B"):'<div class="notice warn">競爭力至少要有一項準則'+(S.st.brand?"":"，請先在步驟 3 選擇我們的品牌")+'。</div>')+'<p class="hint small">'+esc(N_AX)+'</p>';
+  $("map").innerHTML=both?mapSVG():""; $("map-h").hidden=!both; drawHow(); drawSens(); drawTry();
+  const opt='<option value="">（還沒決定）</option>'+inn().map(g=>'<option value="'+g+'">'+esc(S.G[g].name)+'</option>').join(""); ["p1","p2"].forEach(k=>{ if (S.st[k]!==""&&S.st.out[+S.st[k]]) S.st[k]=""; $("sel-"+k).innerHTML=opt; $("sel-"+k).value=S.st[k]; });
+  if (both){ const hh=inn().filter(g=>Math.round(R.A.T[g])>100&&Math.round(R.B.T[g])>100).sort((a,b)=>R.A.T[b]+R.B.T[b]-R.A.T[a]-R.B.T[a]).map(g=>S.G[g].name), same=S.st.p1!==""&&S.st.p1===S.st.p2, p=S.st.p1===""?null:+S.st.p1, w=p!=null&&(Math.round(R.A.T[p])<=100||Math.round(R.B.T[p])<=100);
+    $("sug").innerHTML='<div class="notice ok">'+(hh.length?"兩項都高於平均的群："+esc(hh.join("、"))+"。":"沒有一群兩項都高於平均，請依公司的目標取捨，並寫清楚理由。")+'</div>'+(same?'<div class="notice warn">兩個候選是同一群。</div>':"")+(w?'<div class="notice warn">「'+esc(S.G[p].name)+'」不是兩項都高於平均，請在理由中說明為什麼仍要選。</div>':"");
+    $("strat").innerHTML='<div class="table-scroll">'+tblHTML(TB.strat(),false).replace('class="fa1"','class="fa1 st"')+'</div>'; } else { $("sug").innerHTML=""; $("strat").innerHTML='<p class="hint">完成吸引力與競爭力後，才會列出策略意涵。</p>'; }
+  $("prompt-out").textContent=both?promptText():"請先完成吸引力與競爭力的準則。"; $("btn-copy-prompt").disabled=$("btn-xlsx").disabled=!both; save();
+}
+function drawHow(){
+  const R=S.R.A; let h='<p class="hint">人數是比例、購買意願是 1 至 5 分，單位不同，不能直接相加。所以先把每一項都和全體平均比：<b>指數 = 這一群的數字／全體平均 × 100</b>。100 就是和平均一樣，120 是比平均高 20%。再乘上權重相加。</p>';
+  if (R){ const g=0, f=v=>v.toFixed(0); h+='<p class="hint">以「'+esc(S.G[g].name)+'」的吸引力為例：</p>'+shown([["準則","這一群","全體平均","指數","權重","指數 × 權重"]].concat(R.L.map((c,i)=>{ const r=R.C[i]; return [c.name,r.txt[g],r.own?"—":r.size?r.all+"（"+S.G.length+" 群平分）":r.all,f(r.idx[g])+(r.ns?"（沒有顯著差別）":""),Math.round(R.w[i]*100)+"%",(r.idx[g]*R.w[i]).toFixed(1)]; }),[["合計","","","","100%",R.T[g].toFixed(1)]])); }
+  $("how-out").innerHTML=h+'<p class="hint small">這種換算是本工具的設計，不是文獻的標準。Dolnicar et al.（2018）與第 10 章講義是由團隊替每一群給 1 至 10 分；用休旅車的資料與講義的準則、權重，兩種做法的排名相同。平均數的指數變化通常比百分比小，比較時要留意；也可以改用「給最高兩級分數的比例」。</p>';
+}
+function drawSens(){ let h=""; ["A","B"].forEach(ax=>{ const R=S.R[ax]; if (!R||R.L.length<2) return; const d=TB.sens(ax), k="s"+ax, rk=d.slice(1).map(r=>r[r.length-1]), t0=tier(rk[0],0), t1=tier(rk[0],1), solo=rk.filter(r=>tier(r,0).join()===t0.join()).length, tie=rk.filter(r=>tier(r,0).length>t0.length&&t0.every(x=>tier(r,0).includes(x))).length, top=solo+tie, sec=rk.filter(r=>t1.every(x=>tier(r,1).includes(x))).length;
+    h+=cap(k)+shown(d)+'<div class="notice '+(top===rk.length?"ok":"warn")+'">第一名「'+esc(t0.join("、"))+'」在 '+rk.length+' 種權重中有 '+top+' 種維持第一'+(tie?'（其中 '+tie+' 種和其他群並列）':'')+(top===rk.length?"，結論不受這些權重影響。":"，選擇時要說明是在哪一組權重下。")+(t1[0]?'第二名「'+esc(t1.join("、"))+'」有 '+sec+' 種維持第二。':"")+'</div>'+btn(k); });
+  $("sens").innerHTML=h||'<p class="hint">至少要有兩項準則，才能檢查權重。</p>'; }
+let trySig="", tryW=[];
+function drawTry(){ const R=S.R.A; if (!R||R.L.length<2){ $("try").innerHTML=""; trySig=""; return; } const sg=JSON.stringify(R.L.map((c,i)=>[c.id,c.name,R.w[i]])); if (sg!==trySig){ trySig=sg; tryW=R.w.map(w=>Math.round(w*100)); $("try").innerHTML=R.L.map((c,i)=>'<label class="tr"><span>'+esc(c.name)+'</span><input type="range" data-nosave min="0" max="100" step="5" data-try="'+i+'" value="'+tryW[i]+'"><b data-tv="'+i+'"></b></label>').join("")+'<div id="try-out"></div>'; } tryOut(); }
+function tryOut(){ const R=S.R.A, w=wn(R.L,tryW), T=total(R.C,w), k=rank(T); w.forEach((x,i)=>{ document.querySelector('[data-tv="'+i+'"]').textContent=Math.round(x*100)+"%"; }); $("try-out").innerHTML='<p>'+k.map((g,i)=>(i+1)+". "+esc(S.G[g].name)+" "+r0(T[g])).join("　")+'</p><p class="hint small">'+(rkTxt(T)===rkTxt(R.T)?"排名和目前的權重相同。":"排名和目前的權重不同。")+'</p>'; }
+
+/* ---------- 圖 ---------- */
+function mapSVG(){
+  const A=S.R.A.T, B=S.R.B.T, W=660, l=66, t=16, s=560, H=t+s+62, fs=15, r=11;
+  const rg=T=>{ const lo=Math.min(100,...T), hi=Math.max(100,...T), p=Math.max(6,(hi-lo)*.16); return [Math.floor((lo-p)/5)*5,Math.ceil((hi+p)/5)*5]; }, [x0,x1]=rg(A), [y0,y1]=rg(B), cx=v=>l+(v-x0)/(x1-x0)*s, cy=v=>t+s-(v-y0)/(y1-y0)*s;
+  let g='<rect x="'+l+'" y="'+t+'" width="'+s+'" height="'+s+'" fill="#fff" stroke="#222"/><rect x="'+cx(100)+'" y="'+t+'" width="'+(l+s-cx(100))+'" height="'+(cy(100)-t)+'" fill="#f1f1f1"/><line x1="'+cx(100)+'" y1="'+t+'" x2="'+cx(100)+'" y2="'+(t+s)+'" stroke="#777" stroke-dasharray="6 4"/><line x1="'+l+'" y1="'+cy(100)+'" x2="'+(l+s)+'" y2="'+cy(100)+'" stroke="#777" stroke-dasharray="6 4"/>';
+  const tick=(a,b)=>{ const st=[5,10,20,25,50].find(z=>(b-a)/z<=8)||100, o=[]; for (let v=Math.ceil(a/st)*st;v<=b;v+=st) o.push(v); return o; };
+  tick(x0,x1).forEach(v=>{ g+='<text x="'+cx(v)+'" y="'+(t+s+19)+'" font-size="13" fill="#444" text-anchor="middle">'+v+'</text>'; }); tick(y0,y1).forEach(v=>{ g+='<text x="'+(l-8)+'" y="'+(cy(v)+4)+'" font-size="13" fill="#444" text-anchor="end">'+v+'</text>'; });
+  g+='<text x="'+(l+s-8)+'" y="'+(t+20)+'" font-size="13" fill="#555" text-anchor="end">兩項都高於平均</text><text x="'+(l+s/2)+'" y="'+(t+s+45)+'" font-size="14" fill="#222" text-anchor="middle">吸引力指數（全體平均 = 100）</text><text transform="translate(20,'+(t+s/2)+') rotate(-90)" font-size="14" fill="#222" text-anchor="middle">競爭力指數（全體平均 = 100）</text>';
+  const dots=S.G.map((_,i)=>({x1:cx(A[i])-r,x2:cx(A[i])+r,y1:cy(B[i])-r,y2:cy(B[i])+r})), pl=[{x1:l+s-110,x2:l+s,y1:t,y2:t+26}], hit=(a,b)=>Math.max(0,Math.min(a.x2,b.x2)-Math.max(a.x1,b.x1))*Math.max(0,Math.min(a.y2,b.y2)-Math.max(a.y1,b.y1));
+  let lab=""; S.G.forEach((q,i)=>{ const x=cx(A[i]), y=cy(B[i]), w=tw(q.name,fs), o=[[0,-20],[0,27],[w/2+18,5],[-w/2-18,5],[0,-38],[0,45]]; let best=o[0], bs=1e9; o.forEach((c,z)=>{ const b={x1:x+c[0]-w/2,x2:x+c[0]+w/2,y1:y+c[1]-fs,y2:y+c[1]+4}; let k=z; dots.forEach(d=>k+=hit(b,d)*3); pl.forEach(d=>k+=hit(b,d)*4); k+=(Math.max(0,l-b.x1)+Math.max(0,b.x2-l-s)+Math.max(0,t-b.y1)+Math.max(0,b.y2-t-s))*60; if (k<bs){ bs=k; best=c; } });
+    pl.push({x1:x+best[0]-w/2,x2:x+best[0]+w/2,y1:y+best[1]-fs,y2:y+best[1]+4}); g+='<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+(S.st.out[i]?"#fff":"#333")+'" stroke="#111" stroke-width="1.6"/>'; lab+='<text x="'+(x+best[0])+'" y="'+(y+best[1])+'" font-size="'+fs+'" font-weight="700" fill="#111" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">'+esc(q.name)+'</text>'; });
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="區隔評估圖：'+esc(S.G.map((q,i)=>q.name+" 吸引力 "+r0(A[i])+"、競爭力 "+r0(B[i])).join("；"))+'" '+FONT+'><rect width="100%" height="100%" fill="#fff"/>'+g+lab+'</svg>';
+}
+const FIG="圖1　區隔評估圖", N_FIG=()=>"註：虛線是全體平均（100），淺灰色區域表示兩項都高於平均。"+(S.st.out.some(Boolean)?"空心圓是不列入候選的群。":"")+"圓的大小沒有意義。";
+
+/* ---------- AI 指令 ---------- */
+function promptText(){
+  const T="目標市場選擇", t=d=>d.map(r=>r.join("｜")).join("\n"), s2=S.st.B.length>1, s1=S.st.A.length>1, nm=k=>S.st[k]===""?"（使用者還沒決定，請依結果說明可以怎麼選，不要替使用者決定）":S.G[+S.st[k]].name, own=S.st.A.concat(S.st.B).filter(c=>c.kind==="own");
+  const marks=["〔插入表1〕","〔插入表2〕","〔插入表3〕","〔插入圖1〕／"+FIG,s1?"〔插入表4〕":"",s2?"〔插入表5〕":""];
+  return ["請根據下方【分析結果】，撰寫研究報告中的「"+T+"」一節，說明要優先服務哪一群、為什麼。","",
+  "一、寫作內容（依序撰寫，每段都要引用對應的表或圖）",
+  "1. 淘汰條件：以表1說明各群能不能列入候選；「暫時通過」的要保留語氣，還沒判斷的要寫明。",
+  "2. 吸引力與競爭力：以表2、表3說明各群的指數，寫出高低的主要原因；沒有顯著差別的準則要說清楚，不可以解讀成高低。",
+  "3. 區隔評估圖：以圖1說明各群的位置，哪些群兩項都高於平均。",
+  s1||s2?"4. 改變權重：以"+[s1?"表4":"",s2?"表5":""].filter(Boolean).join("、")+"說明哪些結論不受權重影響、哪些會改變。":"4. 說明準則只有一項，無法檢查權重的影響。",
+  "5. 選擇與策略意涵：寫出優先候選、第二候選與理由，再依策略意涵表寫出現在可以說的、還不能說的，以及下一步怎麼核對。","",
+  "二、寫作規則",
+  "- 採正式學術報告文體，以繁體中文撰寫，以完整段落呈現；用詞一律使用「變數」「假說檢定」。",
+  "- 不得編造【分析結果】中沒有的數值、原因或市場資料；結果只能描述受訪者。",
+  "- 指數 100 是全體平均。指數與等級換算是分析工具的設計，權重是研究者的判斷，都要在文中說明，不可以寫成統計檢定的結果。",
+  "- 不可以說某一群「一定會買」或「沒有價值」；人數多不等於利潤高。",
+  own.length?"- 「問卷沒有的準則」要寫出依據；沒有依據的要寫明是推測。":"",
+  "- 策略意涵一律使用建議語氣（可以、建議），不寫成定論。",
+  "- 方法依據可以引用：Dolnicar et al.（2018，淘汰條件、準則與權重、區隔評估圖）、Sarstedt & Mooi（2019，區隔要符合公司的能力與目標）。不得引用其他文獻。","",
+  "三、輸出格式",
+  "依下列順序輸出，每個標記與圖稱各自單獨成一行，不可省略或改寫：「"+T+"」／（淘汰條件段落）／"+marks[0]+"／（吸引力段落）／"+marks[1]+"／（競爭力段落）／"+marks[2]+"／（評估圖段落）／"+marks[3]+"／（改變權重段落）／"+marks.slice(4).filter(Boolean).map(x=>x+"／").join("")+"（選擇與策略意涵段落）。不需輸出表格或繪圖。","",
+  "=====================","【分析結果】","=====================",
+  "分析人數："+S.rows.length+"；"+S.G.map(g=>g.name+" "+g.n+" 人（"+pct1(g.n/S.rows.length)+"）").join("、"),"我們的品牌："+((brand()||{}).name||"（未選擇）"),S.st.out.some(Boolean)?"不列入候選："+S.G.filter((_,i)=>S.st.out[i]).map(g=>g.name).join("、"):"","",
+  CAP.gate+"：",t(TB.gate()),"",CAP.A+"：",t(TB.ax("A")),"",CAP.B+"：",t(TB.ax("B")),N_AX,"",
+  own.length?"問卷沒有的準則與依據：\n"+own.map(c=>"- "+c.name+"："+(c.why.trim()||"（沒有寫依據，只是推測）")).join("\n")+"\n":"",
+  s1?CAP.sA+"：\n"+t(TB.sens("A"))+"\n":"",s2?CAP.sB+"：\n"+t(TB.sens("B"))+"\n":"",
+  "優先候選："+nm("p1"),"第二候選："+nm("p2"),"研究者的理由："+(S.st.why.trim()||"（尚未填寫）"),"","策略意涵表：",t(TB.strat())].filter((x,i,a)=>!(x===""&&a[i-1]==="")).join("\n");
+}
+
+/* ---------- 事件 ---------- */
+const dz=$("dropzone");
+$("file").addEventListener("change",e=>{ const f=e.target.files[0]; if (f) readFile(f); e.target.value=""; });
+dz.addEventListener("dragover",e=>{ e.preventDefault(); dz.classList.add("drag"); }); dz.addEventListener("dragleave",()=>dz.classList.remove("drag"));
+dz.addEventListener("drop",e=>{ e.preventDefault(); dz.classList.remove("drag"); const f=e.dataTransfer.files&&e.dataTransfer.files[0]; if (f) readFile(f); });
+$("results").addEventListener("input",e=>{ const d=e.target.dataset, v=e.target.value; if (!S.st) return;
+  if (d.gt!==undefined){ S.st.gate[+d.gt].t=v; refresh(); } else if (d.k==="why"){ S.st.why=v; refresh(); }
+  else if (d.try!==undefined){ tryW[+d.try]=+v; tryOut(); }
+  else if (d.c&&e.target.tagName==="INPUT"){ const [ax,i,k]=d.c.split("|"); S.st[ax][+i][k]=k==="w"?Math.max(0,Math.min(100,+v||0)):v; refresh(); } });
+$("results").addEventListener("change",e=>{ const t=e.target, d=t.dataset, v=t.value; if (!S.st) return;
+  if (d.k==="min"){ S.st.min=Math.max(1,Math.min(60,+v||15)); drawGate(); refresh(); } else if (d.gs!==undefined){ S.st.gate[+d.gs].s=v; refresh(); } else if (d.out!==undefined){ S.st.out[+d.out]=t.checked?1:0; if (!inn().length){ S.st.out[+d.out]=0; t.checked=false; toast("至少要留一群"); } refresh(); }
+  else if (d.k==="brand"){ const old=S.st.B.filter(c=>c.kind==="own"); S.st.brand=v; S.st.B=(v?defB():[]).concat(old); if (old.length) even(S.st.B); drawCrit("B"); refresh(); } else if (d.k==="p1"||d.k==="p2"){ S.st[d.k]=v; refresh(); }
+  else if (d.cat){ const [ax,i]=d.cat.split("|"), c=S.st[ax][+i]; c.cats=t.checked?c.cats.concat(v):c.cats.filter(x=>x!==v); refresh(); }
+  else if (d.c&&t.tagName==="SELECT"){ const [ax,i,k,g]=d.c.split("|"), c=S.st[ax][+i]; if (k==="lv") c.lv[+g]=+v; else c[k]=v; refresh(); }
+  else if (d.add&&v){ const ax=d.add, own=v.startsWith("own:"), o=own?null:options(ax).find(o=>o[1]===v), L=S.st[ax], eq=new Set(L.map(c=>c.w)).size<=1||Math.max(...L.map(c=>c.w))-Math.min(...L.map(c=>c.w))<=1; L.push(own?mk("own","",v.slice(4)):mk("data",v,o?o[2]:v)); if (eq) even(L); drawCrit(ax); refresh(); if (!eq) toast("新準則的權重是 0%，請重新分配權重"); } });
+document.addEventListener("click",async e=>{ const b=e.target.closest("button"); if (!b||!S.st) return; const d=b.dataset;
+  if (d.del){ const [ax,i]=d.del.split("|"), L=S.st[ax]; L.splice(+i,1); if (L.length&&!wsum(L)) even(L); drawCrit(ax); refresh(); }
+  else if (d.even){ even(S.st[d.even]); drawCrit(d.even); refresh(); }
+  else if (d.tb){ const n=d.tb==="A"||d.tb==="B"?N_AX:""; copyHTML('<p style="'+FS+'font-size:12pt;">'+esc(CAP[d.tb])+'</p>'+tblHTML(get(d.tb),true)+(n?'<p style="'+FS+'font-size:10pt;">'+esc(n)+'</p>':""),"「"+CAP[d.tb]+"」"); }
+  else if (d.act&&S.R.A&&S.R.B) svgToPng(mapSVG(),async blob=>{ if (d.act==="dl"){ const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="目標市場選擇_區隔評估圖_"+S.file.replace(/\.xlsx$/i,"")+".png"; document.body.appendChild(a); a.click(); a.remove(); return; } try{ await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]); toast("已複製圖1，可直接貼到 Word"); }catch(x){ toast("此瀏覽器無法複製圖片，請改用下載"); } }); });
+$("btn-copy-prompt").addEventListener("click",async()=>{ try{ await navigator.clipboard.writeText(promptText()); toast("已複製目標市場選擇報告指令"); }catch(e){ toast("複製失敗，請展開指令內容手動複製"); } });
+const keys=()=>["gate","A","B"].concat(S.st.A.length>1?["sA"]:[],S.st.B.length>1?["sB"]:[]);
+$("btn-xlsx").addEventListener("click",()=>{ const wb=XLSX.utils.book_new(); keys().map(k=>[CAP[k].split("　")[1].slice(0,28),get(k)]).concat([["策略意涵",TB.strat()]]).forEach(([n,d])=>{ const w=XLSX.utils.aoa_to_sheet(d); w["!cols"]=d[0].map((_,i)=>({wch:i?20:26})); XLSX.utils.book_append_sheet(wb,w,n); }); XLSX.writeFile(wb,"目標市場選擇_"+S.file.replace(/\.xlsx$/i,"").replace(/^seg-cluster_/,"")+".xlsx"); });
+DocxReport.bind({ textarea:"ai-reply", button:"btn-docx", msg:"ai-reply-msg", toast, filename:"目標市場選擇報告", title:"目標市場選擇", ready:()=>!!(S.R&&S.R.A&&S.R.B), notReady:"請先完成吸引力與競爭力的準則",
+  tables:()=>{ const o={}; [["gate",1],["A",2],["B",3],["sA",4],["sB",5]].forEach(([k,n])=>{ if (keys().includes(k)) o[n]={cap:CAP[k],html:tblHTML(get(k),true),note:k==="A"||k==="B"?N_AX:""}; }); return o; }, figures:()=>({1:{cap:FIG,note:N_FIG(),svg:mapSVG()}}) });
+</script>
+<style>.toolbox-back.bottom{border-bottom:0;border-top:1px solid #ddd7c9;margin-top:24px}@media (prefers-color-scheme:dark){.toolbox-back.bottom{border-top-color:#373d33}}</style>
+<nav class="toolbox-back bottom"><a href="../">← 回行銷研究工具箱</a></nav>
+<script src="../store.js"></script>
+<script src="../newver.js" data-note="（畫面上的資料與分析結果會清空，需要重新上傳或貼上；已設定資料夾時，資料檔與填寫內容（含 AI 回覆）會自動帶回）"></script>
+</body>
+</html>
+
