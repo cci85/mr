@@ -361,6 +361,7 @@ footer{margin-top:28px;color:var(--ink-faint);font-size:13px}
     <div class="row">
       <label class="inline">顯著水準 α <input type="number" id="alpha" value="0.10" min="0.001" max="0.5" step="0.01"></label>
       <label class="inline"><input type="checkbox" id="only-sig">只顯示達顯著的變數</label>
+      <label class="inline">百分比 <select id="pct-dir"><option value="across">這樣的人分布在哪一群（列合計 100%）</option><option value="within">這一群有多少人這樣（以各群人數為分母）</option></select></label>
     </div>
     <div id="prof-out"></div>
   </section>
@@ -1761,7 +1762,11 @@ function renderProfile(keepPicker){
   const P=computeProfile(); S.prof=P;
   const onlySig=$("only-sig").checked, K=P.K;
   const head='<th>'+Array.from({length:K},(_,g)=>esc(slabel(g))).join('</th><th>')+'</th><th>全體</th>';
-  const headP='<th>'+Array.from({length:K},(_,g)=>esc(slabel(g))).join('</th><th>')+'</th><th>人數</th>';
+  const within=$("pct-dir").value==="within";   /* true：各群內的比例（欄百分比）；false：該類別分布在各群的比例（列百分比） */
+  const headP='<th>'+Array.from({length:K},(_,g)=>esc(slabel(g))).join('</th><th>')+'</th>'+(within?'<th>全體</th>':'')+'<th>人數</th>';
+  const cells=(row,x)=>row.pct.map((v,gi)=>{ const p=v==null?null:within?(x.colN[gi]?v*row.n/x.colN[gi]:null):v; return '<td class="'+(row.mark[gi]>0?"up":row.mark[gi]<0?"down":"")+'">'+(p==null?"—":pct1(p))+markTxt(row.mark[gi])+'</td>'; }).join("")+(within?'<td>'+pct1(row.all)+'</td>':'')+'<td>'+row.n+'</td>';
+  const totalRow=(x,extra)=>within?'<tr class="total"><td class="l">各群人數</td>'+x.colN.map(v=>'<td>'+v+'</td>').join("")+'<td>'+x.n+'</td><td></td>'+extra+'</tr>'
+    :'<tr class="total"><td class="l">全體（各區隔比例）</td>'+x.share.map(v=>'<td>'+(v==null?"—":pct1(v))+'</td>').join("")+'<td>'+x.n+'</td>'+extra+'</tr>';
   let html="", ah="";
   const chiL=P.list.filter(x=>x.type!=="num"), numL=P.list.filter(x=>x.type==="num");
   const nSig=chiL.filter(x=>x.sig).length, nSigN=numL.filter(x=>x.sig).length;
@@ -1789,10 +1794,10 @@ function renderProfile(keepPicker){
   if (bins.length){
     const g=new Map(); bins.forEach(x=>{ const k=x.pc.prefix||"__"; if (!g.has(k)) g.set(k,[]); g.get(k).push(x); });
     for (const [key,list] of g){
-      html+='<h3>'+esc(key!=="__"&&S.groupNames[key]?S.groupNames[key]+"（"+key+"）":(key==="__"?"複選題":"代碼 "+key))+'：勾選者的區隔分布</h3><div class="table-scroll"><table><thead><tr><th class="l">選項（勾選者）</th>'+headP+'<th>χ²</th><th>p</th></tr></thead><tbody>';
-      { const x0=list[0]; html+='<tr class="total"><td class="l">全體（各區隔比例）</td>'+x0.share.map(v=>'<td>'+(v==null?"—":pct1(v))+'</td>').join("")+'<td>'+x0.n+'</td><td colspan="2"></td></tr>'; }
+      html+='<h3>'+esc(key!=="__"&&S.groupNames[key]?S.groupNames[key]+"（"+key+"）":(key==="__"?"複選題":"代碼 "+key))+(within?'：各群的勾選比例':'：勾選者的區隔分布')+'</h3><div class="table-scroll"><table><thead><tr><th class="l">'+(within?'選項':'選項（勾選者）')+'</th>'+headP+'<th>χ²</th><th>p</th></tr></thead><tbody>';
+      html+=totalRow(list[0],'<td colspan="2"></td>');
       list.forEach(x=>{ const row=x.rows[0], t=x.test;
-        html+='<tr'+(x.sig?' class="sigrow"':'')+'><td class="l">'+esc(x.pc.name)+smallTag(row)+'</td>'+row.pct.map((v,gi)=>'<td class="'+(row.mark[gi]>0?"up":row.mark[gi]<0?"down":"")+'">'+(v==null?"—":pct1(v))+markTxt(row.mark[gi])+'</td>').join("")+'<td>'+row.n+'</td>'
+        html+='<tr'+(x.sig?' class="sigrow"':'')+'><td class="l">'+esc(brandOf(x.pc)?optLabel(x.pc):x.pc.name)+smallTag(row)+'</td>'+cells(row,x)
           +(t?'<td>'+t.chi.toFixed(2)+'</td><td>'+pTxtShort(t.p)+'</td>':'<td colspan="2">無法計算</td>')+'</tr>'; });
       html+='</tbody></table></div>';
     }
@@ -1802,12 +1807,12 @@ function renderProfile(keepPicker){
     const t=x.test;
     html+='<h3>'+esc(profLabel(x.pc))+'<span class="testtxt'+(x.sig?" sig":"")+'">'+(t?'χ²('+t.df+') = '+t.chi.toFixed(2)+'，'+pTxt(t.p):'無法計算')+(t&&t.lowExp>.2?'；期望次數小於 5 的格子占 '+pct1(t.lowExp):'')+'</span></h3>';
     html+='<div class="table-scroll"><table><thead><tr><th class="l">類別</th>'+headP+'</tr></thead><tbody>';
-    html+='<tr class="total"><td class="l">全體（各區隔比例）</td>'+x.share.map(v=>'<td>'+(v==null?"—":pct1(v))+'</td>').join("")+'<td>'+x.n+'</td></tr>';
-    x.rows.forEach(row=>{ html+='<tr><td class="l">'+esc(row.level)+smallTag(row)+'</td>'+row.pct.map((v,gi)=>'<td class="'+(row.mark[gi]>0?"up":row.mark[gi]<0?"down":"")+'">'+(v==null?"—":pct1(v))+markTxt(row.mark[gi])+'</td>').join("")+'<td>'+row.n+'</td></tr>'; });
+    html+=totalRow(x,"");
+    x.rows.forEach(row=>{ html+='<tr><td class="l">'+esc(row.level)+smallTag(row)+'</td>'+cells(row,x)+'</tr>'; });
     html+='</tbody></table></div>';
   });
   if (!shown.length&&chiL.length) html+='<p class="hint">沒有達顯著水準的變數。</p>';
-  html+='<p class="hint small">輪廓變數為 X、市場區隔為 Y：每一列的百分比為該類別（或勾選該選項）的受訪者分布在各區隔的比例（以輪廓變數為條件，列合計 100%），請與最上方「全體（各區隔比例）」比較。整體檢定達顯著時，▲／▽表示該格的提升指數（觀察次數 ÷ 期望次數 × 100）≥ '+IDX_HI+' 或 ≤ '+IDX_LO+'，即該類別的受訪者落在該區隔的比例明顯高於或低於全體；提升指數 = 該區隔佔特定輪廓組別的比例 ÷ 該區隔佔全體的比例 × 100。類別人數未達 '+MIN_N+' 人者標示「人數少」，其百分比與指數變動大，僅供參考。</p>';
+  html+='<p class="hint small">'+(within?'每一格是該群的受訪者屬於該類別（或勾選該選項）的比例，以各群人數為分母，請和同一列的「全體」比較。這種看法回答「這一群有多少人這樣」。':'輪廓變數為 X、市場區隔為 Y：每一列的百分比為該類別（或勾選該選項）的受訪者分布在各區隔的比例（以輪廓變數為條件，列合計 100%），請與最上方「全體（各區隔比例）」比較。這種看法回答「這樣的人分布在哪一群」。')+'兩種百分比的卡方檢定、提升指數與 ▲▽ 完全相同；表2、表3 與報告指令固定使用「分布在各群的比例」。整體檢定達顯著時，▲／▽表示該格的提升指數（觀察次數 ÷ 期望次數 × 100）≥ '+IDX_HI+' 或 ≤ '+IDX_LO+'，即該類別的受訪者落在該區隔的比例明顯高於或低於全體；提升指數 = 該區隔佔特定輪廓組別的比例 ÷ 該區隔佔全體的比例 × 100。類別人數未達 '+MIN_N+' 人者標示「人數少」，其百分比與指數變動大，僅供參考。</p>';
   $("prof-out").innerHTML=html;
 }
 function ghTxt(d){ const hi=d.diff>0?d.i:d.j, lo=d.diff>0?d.j:d.i; return slabel(hi)+" > "+slabel(lo)+"（"+pTxt(d.p)+"）"; }
@@ -1930,7 +1935,22 @@ function renderKPrompt(){
 
 /* ---------- 報告用圖表（步驟 6） ---------- */
 const W_STYLE=(extra)=>'font-family:\'Times New Roman\',\'新細明體\',serif;font-size:10pt;color:#000;padding:1pt 4pt;vertical-align:middle;border:1px solid #000;mso-line-height-rule:at-least;line-height:0pt;margin:0;'+(extra||"");
-function optLabel(pc){ const n=String(pc.name), rest=n.replace(new RegExp("^"+(pc.prefix||"")+"\\d*"),"").replace(/^[\s_\-－—．.、:：]+/,""); return rest||n; }
+function optRest(pc){ const n=String(pc.name), rest=n.replace(new RegExp("^"+(pc.prefix||"")+"\\d*"),"").replace(/^[\s_\-－—．.、:：]+/,""); return rest||n; }
+/* 每個品牌各問一次的複選題（例如 B1_省油、B2_省油）：同一代碼有兩個以上編號。品牌名稱取同編號的是非題（B1RAV4），沒有就用編號 */
+const BRAND_ROW="各品牌的特質";
+let brandMemo={h:null,m:null};
+function brandMap(){
+  if (brandMemo.h===S.headers) return brandMemo.m;
+  const nums={}, m=new Map(); S.profCols.forEach(pc=>{ if (pc.type!=="bin") return; const x=/^([A-Za-z]+)(\d+)_/.exec(pc.name); if (x) (nums[x[1]]=nums[x[1]]||new Set()).add(x[2]); });
+  Object.keys(nums).filter(p=>nums[p].size>1).forEach(p=>nums[p].forEach(n=>{ const q=S.profCols.find(pc=>pc.type==="bin"&&new RegExp("^"+p+n+"[^\\d_]").test(pc.name)); m.set(p+n,q?optRest(q):p+n); }));
+  brandMemo={h:S.headers,m}; return m;
+}
+function brandOf(pc){ const x=/^([A-Za-z]+\d+)_/.exec(String(pc.name)); return x&&brandMap().get(x[1])||""; }
+function optLabel(pc){ const b=brandOf(pc); return (b?b+"：":"")+optRest(pc); }
+/* 選項清單：沒有品牌的先列，有品牌的依品牌合併，例如「RAV4：保值、省油；CR-V：空間寬敞」 */
+function joinLabs(a){ const plain=a.filter(x=>typeof x==="string"), by=new Map(); a.forEach(x=>{ if (typeof x!=="string"){ if (!by.has(x[0])) by.set(x[0],[]); by.get(x[0]).push(x[1]); } });
+  return [plain.join("、")].concat([...by].map(([b,v])=>b+"："+v.join("、"))).filter(Boolean).join("；"); }
+function binTitle(pc){ return brandOf(pc)?BRAND_ROW:pc.prefix&&S.groupNames[pc.prefix]?S.groupNames[pc.prefix]:(pc.prefix?"代碼 "+pc.prefix:"複選題"); }
 function catLabel(t){ return String(t).replace(/^\s*\d+\s*[.．、)）]\s*/,"")||String(t); }
 function kitSig(){ const P=S.prof; return P?P.list.filter(x=>x.sig&&(x.type==="cat"||x.type==="bin")):[]; }
 function kitShare(){ const G=S.seg, c=curRun(); return c.N.map(x=>x/G.n); }
@@ -1942,7 +1962,7 @@ function kitT2HTML(word){
   const th=t=>word?'<th style="'+W_STYLE('text-align:center;font-weight:normal;')+'">'+t+'</th>':'<th>'+t+'</th>';
   let h='<table'+(word?' style="border-collapse:collapse;border:1px solid #000;"':' class="fa1"')+'><thead><tr>'+th("輪廓變數")+th("類別")+c.N.map((_,g)=>th((g+1)+". "+esc(slabel(g)))).join("")+th(NL.length?"χ²／<i>F</i>":"χ²")+th("<i>p</i>")+'</tr></thead><tbody>';
   h+='<tr>'+td("全體（各區隔比例）","center",' colspan="2"')+kitShare().map(v=>td(Math.round(v*100)+"%")).join("")+td("")+td("")+'</tr>';
-  const groups=[]; L.forEach(x=>{ if (x.type==="bin"){ const key="bin:"+(x.pc.prefix||"__"); let gp=groups.find(z=>z.key===key); if (!gp){ gp={key,title:x.pc.prefix&&S.groupNames[x.pc.prefix]?S.groupNames[x.pc.prefix]:(x.pc.prefix?"代碼 "+x.pc.prefix:"複選題"),rows:[],bin:true}; groups.push(gp); } gp.rows.push({label:optLabel(x.pc),row:x.rows[0],t:x.test}); }
+  const groups=[]; L.forEach(x=>{ if (x.type==="bin"){ const key="bin:"+(x.pc.prefix||"__")+(brandOf(x.pc)?"_b":""); let gp=groups.find(z=>z.key===key); if (!gp){ gp={key,title:binTitle(x.pc),rows:[],bin:true}; groups.push(gp); } gp.rows.push({label:optLabel(x.pc),row:x.rows[0],t:x.test}); }
     else groups.push({key:"cat:"+x.pc.ci,title:profLabel(x.pc),rows:x.rows.map(r=>({label:catLabel(r.level),row:r})),t:x.test}); });
   groups.forEach(gp=>{
     gp.rows.forEach((r,i)=>{
@@ -1982,17 +2002,17 @@ function kitT3Rows(){
   if (ex.length) rows.push(["額外動機",c.C.map((_,g)=>{ const a=ex.filter(x=>topG(x)===g).map(x=>{ const m=String(x.pc.name).match(/^[A-Za-z]+\d+\s*(.+)$/); return m?m[1]:x.pc.name; }); return a.length?a.join("、"):"—"; })]);
   const L=kitSig(), seen=[];
   L.forEach(x=>{
-    const title=x.type==="bin"?(x.pc.prefix&&S.groupNames[x.pc.prefix]?S.groupNames[x.pc.prefix]:(x.pc.prefix?"代碼 "+x.pc.prefix:"複選題")):profLabel(x.pc);
+    const title=x.type==="bin"?binTitle(x.pc):profLabel(x.pc);
     let r=seen.find(z=>z[0]===title); if (!r){ r=[title,Array.from({length:K},()=>[])]; seen.push(r); }
-    if (x.type==="bin"){ const lab=optLabel(x.pc); x.rows[0].mark.forEach((m,g)=>{ if (m>0) r[1][g].push(lab); }); }
+    if (x.type==="bin"){ const b=brandOf(x.pc), lab=b?[b,optRest(x.pc)]:optRest(x.pc); x.rows[0].mark.forEach((m,g)=>{ if (m>0) r[1][g].push(lab); }); }
     else x.rows.forEach(row=>row.mark.forEach((m,g)=>{ if (m>0) r[1][g].push(catLabel(row.level)); }));
   });
-  seen.forEach(r=>rows.push([r[0],r[1].map(a=>a.length?a.join("、"):"—")]));
+  seen.forEach(r=>rows.push([r[0],r[1].map(a=>a.length?joinLabs(a):"—")]));
   /* 低集中輪廓：各群標示 ▽（提升指數 ≤ IDX_LO）的類別，不分輪廓變數 */
   if (L.length){ const low=Array.from({length:K},()=>[]);
-    L.forEach(x=>{ if (x.type==="bin"){ const lab=optLabel(x.pc); x.rows[0].mark.forEach((m,g)=>{ if (m<0) low[g].push(lab); }); }
+    L.forEach(x=>{ if (x.type==="bin"){ const b=brandOf(x.pc), lab=b?[b,optRest(x.pc)]:optRest(x.pc); x.rows[0].mark.forEach((m,g)=>{ if (m<0) low[g].push(lab); }); }
       else x.rows.forEach(row=>row.mark.forEach((m,g)=>{ if (m<0) low[g].push(catLabel(row.level)); })); });
-    rows.push([T3_LOW,low.map(a=>a.length?a.join("、"):"—")]); }
+    rows.push([T3_LOW,low.map(a=>a.length?joinLabs(a):"—")]); }
   return rows;
 }
 function kitT3HTML(word){
@@ -2034,7 +2054,7 @@ function drawPrompt2(){
   "5. 圖下方加註：「格內為以輪廓變數為條件的區隔百分比；綠色愈深表示愈高於全體比例，紅色愈深表示愈低；▲ 為顯著偏高。」","",DRAW_OUT,"",
   "【輪廓分析表】（百分比為該類別或勾選該選項的受訪者分布在各區隔的比例，列合計 100%）",["輪廓變數","類別"].concat(c.N.map((_,g)=>(g+1)+". "+slabel(g))).join("｜")];
   L0.forEach(x=>{
-    const title=x.type==="bin"?(x.pc.prefix&&S.groupNames[x.pc.prefix]?S.groupNames[x.pc.prefix]:(x.pc.prefix?"代碼 "+x.pc.prefix:"複選題"))+"（勾選者）":profLabel(x.pc);
+    const title=x.type==="bin"?binTitle(x.pc)+"（勾選者）":profLabel(x.pc);
     const rows=x.type==="bin"?[{label:optLabel(x.pc),row:x.rows[0]}]:x.rows.map(r=>({label:catLabel(r.level),row:r}));
     rows.forEach(r=>L.push([title,r.label].concat(r.row.pct.map((v,g)=>v==null?"—":Math.round(v*100)+"%"+(r.row.mark[g]>0?" ▲":(r.row.mark[g]<0?" ▽":"")))).join("｜")));
   });
@@ -2376,6 +2396,7 @@ $("hide-low").addEventListener("change",()=>{ if (S.res) renderLoadings(); });
 $("dl-data-fa").addEventListener("click",()=>dlData("因素分數資料"));
 $("dl-data-ca").addEventListener("click",()=>dlData("集群資料"));
 $("alpha").addEventListener("input",()=>{ if (S.seg){ renderProfile(true); renderSegPrompt(); } });
+$("pct-dir").addEventListener("change",()=>{ if (S.seg) renderProfile(true); });
 $("only-sig").addEventListener("change",()=>{ if (S.seg) renderProfile(true); });
 document.querySelectorAll('input[name="exmode"]').forEach(i=>i.addEventListener("change",()=>{
   if (!S.base||!S.seg) return;
@@ -2435,7 +2456,7 @@ $("btn-copy-shot").addEventListener("click",()=>copyText(SHOT_PROMPT,"已複製�
 function motives(g){ const c=curRun(), mk=namingCells(c.C), FI=faInfo(), cc=c.C[g], fs=[]; for (let j=0;j<S.nf;j++) if (mk[g][j]) fs.push(j);
   const neg=fs.length&&fs.every(j=>cc[j]<0), it=[].concat(...fs.sort((a,b)=>cc[b]-cc[a]).map(j=>FI.F[j].pos.slice(0,2).map(x=>String(x.c.stem||x.c.name).replace(/^\s*\d+\s*[.．、]\s*/,""))));
   return neg?["這一群明顯不是因為這些原因而購買："+it.join("、")]:it; }
-window.SegPage={S,esc,flabel,stamp,copyText,curRun,slabel,kitT3Rows,T3_LOW,motives};
+window.SegPage={BRAND_ROW,S,esc,flabel,stamp,copyText,curRun,slabel,kitT3Rows,T3_LOW,motives};
 })();
 </script>
 <script src="cluster-check.js"></script>

@@ -1,5 +1,5 @@
 // 市場區隔分析頁：persona 卡片。文字取自表3，由網頁畫；人物圖由使用者用 AI 繪圖工具產生後放進卡片。
-// 1. 只列相對集中（▲）的類別，沒有的項目省略；「低集中輪廓」與混合多個品牌的題組（例如 B1_省油、B2_省油）不放。
+// 1. 只列相對集中（▲）的類別，沒有的項目省略；「低集中輪廓」與「各品牌的特質」（例如 B1_省油、B2_省油）不放。
 // 2. 繪圖指令只用動機、情境與有差別的基本資料，不寫品牌，也不放文字，避免圖上出現錯字或資料沒有的特徵。
 // 3. 人物圖存成「persona人物圖_研究_4群_1群名」，重新開啟時自動帶回；群名或群數改變就不帶回，避免放錯群。
 // 用法：放在頁面主程式之後；主程式以 window.SegPage 提供資料與共用函式，並在表3 更新時呼叫 window.Persona.render()。
@@ -14,15 +14,11 @@
   let timer = null, seq = 0, cards = [];
 
   /* ---------- 卡片資料 ---------- */
-  function brandMixed() {      // 同一代碼有兩個以上編號的複選題：每個品牌各問一次，合在一起看不出是哪個品牌
-    const m = {}; P.S.headers.forEach(h => { const x = /^([A-Za-z]+)(\d+)_/.exec(h); if (x) (m[x[1]] = m[x[1]] || new Set()).add(x[2]); });
-    return new Set(Object.keys(m).filter(k => m[k].size > 1).map(k => P.S.groupNames[k] || "代碼 " + k));
-  }
   function data() {
-    const c = P.curRun(), n = P.S.seg.n, mix = brandMixed();
-    const rows = P.kitT3Rows().filter(r => !["人數", "百分比", P.T3_LOW].includes(r[0]) && !mix.has(r[0]) && r[1].some(v => v !== "—"));
+    const c = P.curRun(), n = P.S.seg.n, all = P.kitT3Rows(), mix = all.some(r => r[0] === P.BRAND_ROW);
+    const rows = all.filter(r => !["人數", "百分比", P.T3_LOW].includes(r[0]) && r[0] !== P.BRAND_ROW && r[1].some(v => v !== "—"));
     rows.forEach(r => { if (!seen.has(r[0])) { seen.add(r[0]); if (r[0] !== "消費動機" && !SIT.test(r[0]) && !BRAND.test(r[0])) off.add(r[0]); } });
-    return { rows, mix: [...mix], list: c.N.map((x, g) => ({ g, k: c.k, name: P.slabel(g), n: x, pct: Math.round(x / n * 100), rows: rows.map(r => [r[0], r[1][g]]).filter(r => r[1] !== "—") })) };
+    return { rows, mix, list: c.N.map((x, g) => ({ g, k: c.k, name: P.slabel(g), n: x, pct: Math.round(x / n * 100), rows: rows.map(r => [r[0], r[1][g]]).filter(r => r[1] !== "—") })) };
   }
   const base = d => "persona人物圖_" + safe(P.stamp()) + "_" + d.k + "群_" + (d.g + 1) + safe(d.name);
 
@@ -152,7 +148,7 @@
     if (un.length) h += '<div class="notice warn">還有區隔沒有命名，請先在步驟 3 填入區隔名稱。</div>';
     h += '<ol class="hint"><li>按卡片下方的「複製繪圖指令」，貼給 Gemini。它會先寫出場景與線索，再畫圖；一群用一個新對話，圖比較不會互相影響。</li><li>對照表3 檢查：不看文字，看得出是哪一群嗎？有沒有加入資料沒有的特徵、文字或廠牌標誌？不符合就請它重畫。</li><li>在 Gemini 複製圖片後按「貼上圖片」，或按「選擇圖片」選檔。</li></ol>';
     h += '<div class="row small">卡片要列出：' + D.rows.map((r, i) => '<label class="inline"><input type="checkbox" data-nosave data-row="' + i + '"' + (off.has(r[0]) ? "" : " checked") + '>' + esc(r[0]) + "</label>").join("") + "</div>";
-    if (D.mix.length) h += '<p class="hint small">「' + D.mix.map(esc).join("」「") + "」把多個品牌的特質合在一列，看不出是哪一個品牌，所以不放進卡片。</p>";
+    if (D.mix) h += '<p class="hint small">「' + P.BRAND_ROW + "」是這一群對各個品牌的看法，不是描述這一群的人，所以不放進卡片。</p>";
     h += '<div id="pe-msg"></div><div class="pe-grid">' + D.list.map((d, i) => '<div class="pe-card"><canvas id="pe-c' + i + '" role="img"></canvas><div class="row"><button type="button" data-pe="p" data-i="' + i + '">複製繪圖指令</button><button type="button" data-pe="v" data-i="' + i + '">貼上圖片</button><label class="pe-file">選擇圖片<input type="file" data-nokeep data-i="' + i + '" accept="image/png,image/jpeg,image/webp"></label><button type="button" data-pe="d" data-i="' + i + '">下載這張</button><button type="button" data-pe="x" data-i="' + i + '" id="pe-x' + i + '" hidden>移除圖片</button></div><details><summary>檢視繪圖指令</summary><pre class="prompt" id="pe-t' + i + '"></pre></details></div>').join("") + "</div>";
     h += '<div class="row"><button type="button" class="primary" data-pe="all">下載合併圖（' + D.list.length + " 張卡片）</button></div>";
     box.innerHTML = h; D.list.forEach((d, i) => { document.getElementById("pe-t" + i).textContent = prompt(d); }); paint();
