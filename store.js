@@ -48,6 +48,7 @@
     "ipa":             { input: "file", kinds: ["segc", "seg", "clean", "simclean"], prefer: /^seg-cluster_/i, avoid: /^(sim_)?clean_/i },
     "positioning":     { input: "file", kinds: ["segc", "clean", "simclean", "seg"], prefer: /^seg-cluster_/i, avoid: /^(?!.*(定位|品牌))/ },
     "conjoint":        { input: "file", kinds: ["segc", "clean", "simclean", "seg"], prefer: /^seg-cluster_/i, avoid: /前測|pick|市場定義|市場範圍/i },
+    "strategy":        { input: "file", kinds: ["segc", "seg"], prefer: /^seg-cluster_/i },
     "google-form":     { input: "file", kinds: ["word"] }
   };
   const segs = location.pathname.split("/").filter(Boolean).filter(s => !/\.html?$/i.test(s));
@@ -455,7 +456,7 @@
   const GEN = ["pickany", "segment-survey", "positioning-survey"].includes(PAGE);
   const REC_ON = !!CONF || GEN;
   const ORDER = ["pickany", "organizer", "simulate", "simulate-clean", "group-pca", "chisq", "canonical", "sample", "segment-survey",
-    "factor-analysis", "segment", "segmentation", "target", "positioning-survey", "ipa", "positioning", "conjoint", "google-form"];
+    "factor-analysis", "segment", "segmentation", "target", "positioning-survey", "ipa", "positioning", "conjoint", "strategy", "google-form"];
   /* 同一份問卷衍生的檔案歸入同一份研究：去掉結尾的日期（問卷資料整理器加的 _20261129）與其後的份數 */
   const famOf = s => { let b = String(s || ""), prev; do { prev = b; b = b.replace(/_\d{8}(?:_\d+)?$/, ""); } while (b !== prev); return b; };
   const stemOf = name => {
@@ -691,6 +692,7 @@
     let n = 0, imported = false;
     try {
       await settle(700, 8000);
+      if (PAGE === "strategy" && gen === stGen) window.dispatchEvent(new CustomEvent("mr-record", { detail: { research, text: rec ? rec.text : "" } }));   // 策略整合：讀取其他頁的結果
       if (pd && pd.fields) { n = await applyFields(pd.fields, gen); if (gen === stGen) stFields = Object.assign({}, pd.fields); }
       /* 研究標的：沿用市場區隔問卷產生器在同一份研究紀錄填寫的內容，供後續工具帶入 */
       if (gen === stGen) { const sp = rec && rec.data.pages && rec.data.pages["segment-survey"]; window.MRSurveyTarget = sp && sp.fields && sp.fields["#target"] ? String(sp.fields["#target"]).trim() : ""; window.dispatchEvent(new CustomEvent("mr-target", { detail: { target: window.MRSurveyTarget } })); }
@@ -855,7 +857,8 @@
   }
 
 
-  window.MRStore = { save, kindOf, posReload, list: () => ready ? listCur() : Promise.resolve([]), get folder() { return dir ? dir.name : ""; }, get research() { return research; } };
+  window.MRStore = { save, kindOf, posReload, list: () => ready ? listCur() : Promise.resolve([]), get folder() { return dir ? dir.name : ""; }, get research() { return research; },
+    record: async () => { if (!ready || (dir && !dirOK) || !research) return null; const r = await readRecord(research); return r ? { research, text: r.text } : null; } };
 
   const start = async () => {
     mountBar();
