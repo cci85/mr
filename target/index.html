@@ -175,7 +175,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 
   <section class="panel" aria-labelledby="h1s">
     <h2 id="h1s"><span class="step">1</span>上傳資料</h2>
-    <p class="hint">請用<a href="../segment/">市場區隔分析</a>步驟 3 的「下載集群分析資料檔」（檔名以 seg-cluster_ 開頭），檔案要有「集群」欄；先填好區隔名稱再下載，這裡就會自動帶入。</p>
+    <p class="hint">請用<a href="../segment/">市場區隔分析</a>步驟 6 最下方的「儲存 Excel 資料檔」（檔名以 seg-cluster_ 開頭），檔案要有「集群」欄；先填好區隔名稱再下載，這裡就會自動帶入。</p>
     <label class="dropzone" id="dropzone"><input type="file" id="file" accept=".xlsx" hidden><span id="dz-label">選擇或拖曳 Excel 檔案到這裡</span></label>
     <div id="src-sum"></div>
     <div hidden><input type="text" id="tg-state" aria-label="目標市場選擇的設定（紀錄）"></div>
@@ -316,7 +316,7 @@ function load(wb){
   const aoa=aoaOf(wb,wb.SheetNames.includes("資料")?"資料":wb.SheetNames[0]); S.headers=(aoa[0]||[]).map(h=>String(h).trim());
   const gi=S.headers.indexOf("集群"), ni=S.headers.indexOf("區隔名稱"), bad=m=>{ $("src-sum").innerHTML='<div class="notice bad">'+m+'</div>'; $("results").hidden=true; S.st=null; S.R=null; };
   $("dz-label").textContent="已載入："+S.file; S.rows=[]; S.R=null;
-  if (gi<0) return bad("這個檔案沒有「集群」欄。請先完成<a href=\"../segment/\">市場區隔分析</a>，再按步驟 3 的「下載集群分析資料檔」。");
+  if (gi<0) return bad("這個檔案沒有「集群」欄。請先完成<a href=\"../segment/\">市場區隔分析</a>，再按步驟 6 最下方的「儲存 Excel 資料檔」。");
   const rows=aoa.slice(1).filter(r=>num(r[gi])>=1), K=Math.max(...rows.map(r=>num(r[gi]))); if (!(K>=2)) return bad("「集群」欄至少要有兩群。");
   S.rows=rows; S.lab=rows.map(r=>num(r[gi])-1);
   S.G=Array.from({length:K},(_,g)=>{ const r=ni<0?null:rows.find((x,i)=>S.lab[i]===g&&has(x[ni])); return {name:r?String(r[ni]).trim():"集群"+(g+1),n:S.lab.filter(l=>l===g).length}; });

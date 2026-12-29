@@ -143,6 +143,11 @@ footer{max-width:1280px;margin:0 auto;padding:8px 16px 32px;color:var(--muted);f
       <div class="meta"><span class="count" id="c-brands"></span><span class="note" id="n-brands"></span></div>
       <p class="help">請填受訪者實際購買或考慮的主要品牌；全體受訪者填答相同的問卷，品牌宜涵蓋各區隔集中購買的品牌。每個品牌都要重複一組題目，品牌愈多，受訪者負擔愈重。</p>
     </div>
+    <div class="field">
+      <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input type="checkbox" id="effq" checked style="width:auto;margin-top:5px"><span>每個品牌加問差異化與可信度（各 1 題）</span></label>
+      <p class="help">用來分析<a href="../ipa/">定位有效性</a>。題目依第 11 章講義；放在品牌特質聯想之後、滿意度之前，這個順序是工具自己的設計。</p>
+      <p class="help" id="effq-off" style="color:var(--warn,#95591b);font-weight:700" hidden>不加這兩題，就不能分析定位有效性，只能做 IPA。</p>
+    </div>
   </div>
 
   <div class="group">
@@ -247,6 +252,7 @@ function lineCount(text){ return (text||"").split(/\r?\n/).filter(s=>s.trim()).l
 const PENDING = s => "【尚未填寫："+s+"】";
 const ASSOC = "〔品牌聯想選項：由 AI 依作答規則生成，每項前加「□」，各品牌與偏好特質題使用同一份清單、同一順序〕";
 const SC_SAT = ["非常不滿意","非常滿意"];
+const SC_DIF = ["完全沒有差異","差異非常大"], SC_CRE = ["非常不可信","非常可信"];
 const SC_LIKE = ["完全不可能","極為可能"];
 function scale(lo, hi){ return "　"+lo+"　1 □　2 □　3 □　4 □　5 □　"+hi; }
 
@@ -273,6 +279,9 @@ function build(){
   const cf=$("c-factors"); cf.textContent = factors ? "已貼上 "+lineCount(factors)+" 行" : "尚未填寫"; cf.classList.toggle("zero", !factors);
   const cc=$("c-chisq"); cc.textContent = hasChi ? "已貼上 "+lineCount(chisq)+" 行" : "未填，不產生使用情境選項"; cc.classList.toggle("zero", false);
   const cs=$("c-segs"); cs.textContent = hasSeg ? "已貼上 "+lineCount(segs)+" 行，將產生第三部份" : "未填，不產生消費者類型題"; cs.classList.toggle("zero", false);
+
+  const eff = $("effq").checked, NQ = eff ? 7 : 5, k0 = eff ? 2 : 0;
+  $("effq-off").hidden = eff;
 
   const missing=[], cautions=[];
   if (!B.items.length) missing.push("競爭品牌");
@@ -304,7 +313,7 @@ function build(){
     + "（"+(hasChi?"7":"6")+"）數量與排列：完成後逐一檢查，意思相同或相近的選項只保留一個；總數 10 個，不含「以上皆非」；混合排列，不依需求因素分組，避免受訪者從順序猜出分類。所有品牌的聯想題與第二部份最後一題（偏好特質題）使用同一份清單、同一順序。");
   rules.push("所有複選題的最後一個選項一律為「以上皆非」；受訪者勾選「以上皆非」時，不得再勾選同題的其他選項。");
   rules.push("樣本篩選：第一部份第 1 題勾選「否」者不列入樣本，請在該選項後方註明「請停止作答」；在 Google 表單中，此選項設定為直接跳至表單結尾。");
-  rules.push("第二部份每個品牌的五題，所有受訪者都須作答；沒有"+"〔經驗動詞〕"+"該品牌的受訪者，依主觀印象作答。");
+  rules.push("第二部份每個品牌的"+(eff?"七":"五")+"題，所有受訪者都須作答；沒有"+"〔經驗動詞〕"+"該品牌的受訪者，依主觀印象作答。");
   if (hasSeg) rules.push("〔區隔描述選項〕：依【市場區隔分析的結果】中的市場區隔描述，為每個區隔寫一段描述作為第三部份的選項，選項數等於研究者提供的區隔數，順序與研究者提供的區隔順序相同，每段以「□」開頭。寫法：（1）以第一人稱「我」寫一句話，每段 20～35 字；（2）只寫該區隔群中心值明顯偏高的構面所代表的核心消費動機，也就是「為什麼會買〔簡稱〕」，用概括的說法涵蓋該動機，不寫成單一具體情境；（3）不寫飲用頻率、購買通路、休閒活動、人口統計等輪廓特徵，以免描述過於狹隘，讓動機相同但行為不同的受訪者無法對號入座；（4）不出現區隔名稱、構面名稱、統計數值或品牌名稱；（5）各段的長度、語氣與正負面程度相近，避免任何一段聽起來特別理想或特別負面；從反面命名或群中心值全部偏低的區隔，以「沒有特別講究」這類中性說法描述，可搭配該區隔相對較高的動機，不使用貶抑字眼。範例：「我喝〔簡稱〕，主要是喜歡它清爽的口感和茶香。」「〔簡稱〕是我日常作息的一部分，累了或需要提神時就會喝。」「我對〔簡稱〕沒有特別講究，有需要時才會順手買。」「我選〔簡稱〕時重視它健康養生，也在意品味與環保。」；（6）各段之間的差異須清楚，讓受訪者能分辨。此題為單選題，不加「以上皆非」或「以上都不像我」。");
   rules.push("輸出純文字預覽時，請在問卷之後另外列出附註，供研究者檢查：（a）你填入的〔簡稱〕、〔經驗動詞〕、〔購買動詞〕；（b）品牌聯想選項對照表，每個選項一列，欄位為「選項｜來源（需求因素名稱與主導變數"+(hasChi?"、卡方檢定的使用情境":"")+"、品類基本條件或價格知覺）｜Crawford 定位基礎類型（實體屬性、抽象屬性、直接效益、間接效益、替代性基礎）」；（c）未轉為選項的主導變數及原因"+(hasSeg?"；（d）第四部份各選項與區隔名稱的對照表，每個選項一列，欄位為「選項序號｜區隔名稱｜描述所依據的構面與輪廓分析結果」":"")+"。附註接在純文字預覽之後，不要出現在問卷本身，也不要放進 Word 檔。");
 
@@ -382,13 +391,21 @@ function build(){
     L.push(ASSOC);
     L.push(NONE_EXCL);
     L.push("");
-    L.push(n+".3 整體而言，您對"+q()+"的滿意程度為何？");
+    if (eff){
+      L.push(n+".3 您認為"+q()+"和其他〔簡稱〕的差異程度為何？");
+      L.push(scale(SC_DIF[0], SC_DIF[1]));
+      L.push("");
+      L.push(n+".4 您認為"+q()+"廣告宣稱內容的可信程度為何？");
+      L.push(scale(SC_CRE[0], SC_CRE[1]));
+      L.push("");
+    }
+    L.push(n+"."+(k0+3)+" 整體而言，您對"+q()+"的滿意程度為何？");
     L.push(scale(SC_SAT[0], SC_SAT[1]));
     L.push("");
-    L.push(n+".4 下次〔購買動詞〕〔簡稱〕時，您選擇"+q()+"的可能性為何？");
+    L.push(n+"."+(k0+4)+" 下次〔購買動詞〕〔簡稱〕時，您選擇"+q()+"的可能性為何？");
     L.push(scale(SC_LIKE[0], SC_LIKE[1]));
     L.push("");
-    L.push(n+".5 整體而言，您會向別人推薦"+q()+"的可能性為何？");
+    L.push(n+"."+(k0+5)+" 整體而言，您會向別人推薦"+q()+"的可能性為何？");
     L.push(scale(SC_LIKE[0], SC_LIKE[1]));
   });
   L.push("");
@@ -417,7 +434,7 @@ function build(){
   L.push("【產出前檢查】");
   L.push("=====================");
   L.push("輸出預覽後，請逐項確認並回報結果：");
-  L.push("（1）共三個部份，第三部份最後一題為性別；第二部份共 "+brands.length+" 個品牌題組，每組 5 題，題號為「品牌序號.1」至「品牌序號.5」，品牌題組之後為第 "+(brands.length+1)+" 題偏好特質題，不另立部份；");
+  L.push("（1）共三個部份，第三部份最後一題為性別；第二部份共 "+brands.length+" 個品牌題組，每組 "+NQ+" 題，題號為「品牌序號.1」至「品牌序號."+NQ+"」，品牌題組之後為第 "+(brands.length+1)+" 題偏好特質題，不另立部份；");
   L.push("（2）品牌名稱與順序與【問卷內容】完全一致，第一部份第 1 題為篩選題，「否」的選項後方註明「請停止作答」；第 2 題的品牌選項後只加一個「以上皆非（含其他品牌或不記得）」；");
   L.push("（3）每一個需求因素都至少轉出 1 個品牌聯想選項，選項總數 10 個（不含「以上皆非」），並包含 1 個品類基本條件與「物超所值」"+(hasChi?"，以及依卡方檢定結果轉出的使用情境選項":"")+"；");
   L.push("（4）各品牌的聯想題與偏好特質題使用同一份選項清單、同一順序，且最後一個選項都是「以上皆非」；");
@@ -449,6 +466,7 @@ function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("sho
 /* ---------- 事件 ---------- */
 F.forEach(k => el[k].addEventListener("input", build));
 el.outMode.addEventListener("change", build);
+["change","input"].forEach(ev => $("effq").addEventListener(ev, build));
 
 function doImport(silent){
   const t = $("import").value;
@@ -484,7 +502,7 @@ try{ const saved=localStorage.getItem("mr.researchTarget"); if (saved && !el.tar
 $("import").addEventListener("paste", () => setTimeout(() => doImport(true), 0));
 $("btnClear").addEventListener("click", () => {
   F.forEach(k => { if (el[k].tagName!=="SELECT") el[k].value=""; }); $("import").value=""; $("n-import").textContent="";
-  el.outMode.value="text"; build(); toast("已清除");
+  el.outMode.value="text"; $("effq").checked=true; build(); toast("已清除");
 });
 $("btnCopy").addEventListener("click", async () => {
   const text=$("out").textContent;

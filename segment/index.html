@@ -342,11 +342,11 @@ footer{margin-top:28px;color:var(--ink-faint);font-size:13px}
     <div class="fnames" id="snames"></div>
     <div class="table-scroll" id="ca-table"></div>
     <button type="button" id="btn-copy-ca-table">複製表1</button>
-    <div class="savebox">
-      <h3>暫存集群分析結果</h3>
-      <p class="hint">若要下次上課再繼續，請先下載資料檔並保存。資料檔含各因素分數、集群與區隔名稱欄，保留「因素分析設定」工作表，並記錄採用的群數、區隔名稱與步驟 4、5 的輪廓變數勾選；下次在步驟 1 上傳這個檔案，就會還原到目前的進度，直接接續輪廓分析。完成輪廓分析後，請在步驟 6 下載「市場區隔資料檔」，才會保存顯著水準等後續設定。</p>
-      <button type="button" id="dl-data-ca">下載集群分析資料檔（接續輪廓分析用）</button>
-    </div>
+    <details class="savebox">
+      <summary style="margin:0">先儲存資料檔（選填）：不儲存也可以直接往下做輪廓分析</summary>
+      <p class="hint" style="margin-top:10px">想先停在這裡、下次再繼續時才需要。請先填好區隔名稱再儲存；下次在步驟 1 上傳，就會還原到目前的進度。全部做完後，步驟 6 最下方還有相同的按鈕。</p>
+      <button type="button" class="primary" id="dl-data-ca">儲存 Excel 資料檔（.xlsx）</button>
+    </details>
   </section>
 
   <!-- 4 卡方分析 -->
@@ -427,6 +427,11 @@ footer{margin-top:28px;color:var(--ink-faint);font-size:13px}
     <p class="hint">把 AI 的完整回覆貼在下方，按上方「下載 Word 報告」時會接在市場區隔分析報告最後；各區隔的對照表會轉成 Word 表格，表號接在表3 之後。貼上後下方會顯示預覽。</p>
     <textarea id="mkt-reply" rows="6" placeholder="貼上 AI 的完整回覆"></textarea>
     <div id="mkt-preview"></div>
+    <div class="savebox">
+      <h3>儲存資料檔</h3>
+      <p class="hint">做完輪廓分析後請存檔，會保留集群、區隔名稱、輪廓變數的勾選與顯著水準。檔名以 seg-cluster_ 開頭，<a href="../target/">目標市場選擇</a>、<a href="../ipa/">定位有效性與 IPA</a> 都用這個檔案。</p>
+      <button type="button" class="primary" id="dl-data-ca2">儲存 Excel 資料檔（.xlsx）</button>
+    </div>
   </section>
 
   <div hidden><pre id="prompt-shot"></pre><button id="btn-copy-shot"></button></div>
@@ -2394,7 +2399,7 @@ $("cut").addEventListener("change",()=>{ S.userCut=true; compute(); });
 $("xgap").addEventListener("change",()=>{ if (S.res) compute(); });
 $("hide-low").addEventListener("change",()=>{ if (S.res) renderLoadings(); });
 $("dl-data-fa").addEventListener("click",()=>dlData("因素分數資料"));
-$("dl-data-ca").addEventListener("click",()=>dlData("集群資料"));
+["dl-data-ca","dl-data-ca2"].forEach(id=>$(id).addEventListener("click",()=>dlData("集群資料")));
 $("alpha").addEventListener("input",()=>{ if (S.seg){ renderProfile(true); renderSegPrompt(); } });
 $("pct-dir").addEventListener("change",()=>{ if (S.seg) renderProfile(true); });
 $("only-sig").addEventListener("change",()=>{ if (S.seg) renderProfile(true); });
