@@ -750,10 +750,10 @@
         </select>
       </label>
       <label for="chisq-alpha">顯著水準 α
-        <select id="chisq-alpha">
-          <option value="0.05" selected>.05</option>
+        <select id="chisq-alpha" data-nosave>
+          <option value="0.1" selected>.10</option>
+          <option value="0.05">.05</option>
           <option value="0.01">.01</option>
-          <option value="0.1">.10</option>
           <option value="0.2">.20</option>
         </select>
       </label>
@@ -1165,6 +1165,14 @@
       if (m){ c.label = m[3]; c.prefix = m[1]; c.gsrc = 'bin' + SEP + m[1] + '#'; c.stem = '代碼為「' + m[1] + '」＋序號的 0／1 欄位（如 ' + c.header + '）'; return; }
       c.gsrc = null;
     });
+    /* 整題空白（同一題組的欄位全部沒有值）：不當成「沒有選」，不列入分析 */
+    const ans = {};
+    cols.forEach(c => {
+      if (!c.gsrc) return;
+      const a = ans[c.gsrc] = ans[c.gsrc] || new Array(N).fill(false);
+      for (let r = 0; r < N; r++) if (!a[r] && cellText(r, c.header) !== '') a[r] = true;
+      c.ans = a;
+    });
     return cols.filter(c => c.gsrc);
   }
   function computeMcCands(){
@@ -1186,6 +1194,7 @@
     });
     return out;
   }
+  function answeredN(c){ return c.ans ? c.ans.reduce((s, x) => s + (x ? 1 : 0), 0) : (state.csv ? state.csv.rows.length : 0); }
   function poolCols(){ return state.native.concat(state.generated ? state.generated.cols : []); }
   function poolMap(){ const m = {}; poolCols().forEach(c => { m[c.key] = c; }); return m; }
 
@@ -1515,11 +1524,11 @@
       box.innerHTML = '<p class="empty-hint">找不到可分組的 0／1 欄位。請上傳「問卷資料整理器」產出的檔案：複選題欄名為「前綴_選項」（如 CH_超商），是非題欄名為「字母＋序號＋名稱」（如 B1原萃）。</p>';
       return;
     }
-    const N = state.csv ? state.csv.rows.length : 0;
     const letterCount = {};
     groups.forEach(g => { letterCount[g.letter] = (letterCount[g.letter] || 0) + 1; });
     box.innerHTML = groups.map((g, gi) => {
       const sel = new Set(g.selected.map(c => c.key));
+      const N = answeredN(g.cols[0]);
       const items = g.cols.map((c, ci) => {
         const n = c.vec.reduce((a, b) => a + b, 0);
         const sh = state.short[c.label];
@@ -1800,9 +1809,9 @@
       updateVisibility();
       return;
     }
-    const qs = groups.map(g => ({ id: g.src, name: g.letter + '｜' + g.dispName }));
+    const qs = groups.map(g => ({ id: g.src, name: g.letter + '｜' + g.dispName, ans: g.cols[0].ans }));
     const columns = [], vecs = [];
-    groups.forEach((g, gi) => g.selected.forEach(c => { columns.push({ qId: qs[gi].id, qName: qs[gi].name, option: dispLabel(c.label), full: c.label, none: isNoneOpt(c.label), overallRate: N ? c.vec.reduce((a, b) => a + b, 0) / N : 0 }); vecs.push(c.vec); }));
+    groups.forEach((g, gi) => g.selected.forEach(c => { columns.push({ qId: qs[gi].id, qName: qs[gi].name, option: dispLabel(c.label), full: c.label, none: isNoneOpt(c.label), overallRate: answeredN(c) ? c.vec.reduce((a, b) => a + b, 0) / answeredN(c) : 0 }); vecs.push(c.vec); }));
     const matrix = [], rowsMeta = [];
     for (let r = 0; r < N; r++){
       matrix.push(vecs.map(v => v[r]));
@@ -1906,8 +1915,8 @@
     if (state.dummy){
       const gB = 'g:bin' + SEP + 'B', gS = 'g:bin' + SEP + 'S';
       state.crossReqs = [
-        { id: 'r' + (++reqSeq), a: 's:性別', b: gB, method: 'auto', alpha: 0.05 },
-        { id: 'r' + (++reqSeq), a: gB, b: gS, method: 'auto', alpha: 0.05 }
+        { id: 'r' + (++reqSeq), a: 's:性別', b: gB, method: 'auto', alpha: 0.1 },
+        { id: 'r' + (++reqSeq), a: gB, b: gS, method: 'auto', alpha: 0.1 }
       ];
       rerunAll();
     }
@@ -1922,6 +1931,10 @@
   function pEq(p){ const f = fmtP(p); return f.charAt(0) === '<' ? 'p' + f : 'p=' + f; }
   function fmtPct(v){ return v == null ? '—' : (v * 100).toFixed(1) + '%'; }
   function fmtNum(v, k){ return v == null ? '—' : v.toFixed(k); }
+  function alphaText(a){ return a.toFixed(2).replace(/^0/, ''); }
+  function bonText(b){ return b.toFixed(5).replace(/^0/, ''); }
+  /* 顯著標示：** 通過 Bonferroni 校正，* 只達到 p < α */
+  function starOf(p, alpha, bon){ return p == null ? '' : p < bon ? '**' : p < alpha ? '*' : ''; }
   function safeName(s){ return String(s).replace(/[\\/:*?"<>|]/g, '_').slice(0, 60); }
   const NONE_OPT_RE=/^[\s□☐•\-－\d.．、]*(以上(?:皆|都|均|全)(?:非|無|沒|不)|其他(?=$|[\s（(:：_\-－、,，．.]))/;
   function isNoneOpt(label){ return NONE_OPT_RE.test(String(label || '').trim()); }
@@ -2110,12 +2123,15 @@
     else if (qs.length > 1 && selA.value === 'g:' + qs[0].id) selB.selectedIndex = 1;
   }
 
+  function answered(qid, r){ const q = state.dummy.qs.find(x => x.id === qid); return !q || !q.ans || q.ans[r]; }
+
   /* ---------- analysis: multiple-choice × multiple-choice ---------- */
   function analyzeMcMc(req){
     const d = state.dummy;
     const qa = req.a.slice(2), qb = req.b.slice(2);
     const A = splitByThreshold(groupColsOf(qa)), B = splitByThreshold(groupColsOf(qb));
-    const idxs = filteredIdx();
+    const all = filteredIdx();
+    const idxs = all.filter(r => answered(qa, r) && answered(qb, r));
     const N = idxs.length;
     const sumOf = c => { let s = 0; for (const r of idxs) s += d.matrix[r][c.idx]; return s; };
     const rowMarg = A.keep.map(sumOf), colMarg = B.keep.map(sumOf);
@@ -2132,7 +2148,7 @@
     }));
     return { kind: 'mm', req: req, nameA: varLabel(req.a), nameB: varLabel(req.b), N: N,
       optionsA: A.keep.map(c => c.option), optionsB: B.keep.map(c => c.option), lowA: A.low, lowB: B.low, noneA: A.none, noneB: B.none,
-      counts: counts, rowMarg: rowMarg, colMarg: colMarg, tests: tests, method: req.method, alpha: req.alpha, seg: segDescription() };
+      counts: counts, rowMarg: rowMarg, colMarg: colMarg, tests: tests, method: req.method, alpha: req.alpha, bon: req.alpha / Math.max(1, tests.filter(t => t.testable).length), blank: all.length - N, seg: segDescription() };
   }
 
   /* ---------- analysis: single-choice × multiple-choice ---------- */
@@ -2140,7 +2156,8 @@
     const d = state.dummy;
     const col = req.a.slice(2), qb = req.b.slice(2);
     const B = splitByThreshold(groupColsOf(qb));
-    const idxs = filteredIdx().filter(r => cellText(r, col) !== '');
+    const all = filteredIdx().filter(r => cellText(r, col) !== '');
+    const idxs = all.filter(r => answered(qb, r));
     const N = idxs.length;
     const catSet = new Map();
     idxs.forEach(r => { const v = cellText(r, col); catSet.set(v, (catSet.get(v) || 0) + 1); });
@@ -2179,7 +2196,7 @@
       return t;
     });
     return { kind: 'sm', req: req, nameA: col, nameB: varLabel(req.b), N: N, cats: cats, catN: catN, lowB: B.low, noneB: B.none,
-      tests: tests, method: req.method, alpha: req.alpha, seg: segDescription() };
+      tests: tests, method: req.method, alpha: req.alpha, bon: req.alpha / Math.max(1, tests.filter(t => t.testable).length), blank: all.length - N, seg: segDescription() };
   }
 
   /* ---------- rendering ---------- */
@@ -2197,19 +2214,20 @@
   function cardHead(res, title){
     return '<div class="ct-head"><h3>' + title + '</h3><button type="button" class="btn-icon" data-role="remove" title="移除此結果">×</button></div>' +
       '<p class="pca-meta">' + (res.seg ? '<span class="seg-tag">區隔：' + escapeHtml(res.seg) + '</span>' : '') +
-      '<span>' + (res.seg ? 'n' : 'N') + ' = ' + res.N + '</span><span>檢定方法：' + ({ auto: '自動', fisher: 'Fisher', pearson: 'Pearson' })[res.method] + '</span><span>α = ' + String(res.alpha).replace(/^0/, '') + '</span></p>';
+      '<span>' + (res.seg ? 'n' : 'N') + ' = ' + res.N + '</span><span>檢定方法：' + ({ auto: '自動', fisher: 'Fisher', pearson: 'Pearson' })[res.method] + '</span><span>α = ' + alphaText(res.alpha) + '</span></p>';
   }
   function smallNNotice(res){
-    return (res.N > 0 && res.N < SMALL_N) ? '<div class="notice notice-warn">' + (res.seg ? '此區隔' : '樣本') + '僅 ' + res.N + ' 位受訪者，檢定力很低，「不顯著」不代表沒有關聯。</div>' : '';
+    return (res.blank ? '<div class="notice notice-info">有 ' + res.blank + ' 人整題沒有回答，不列入分析。</div>' : '') + ((res.N > 0 && res.N < SMALL_N) ? '<div class="notice notice-warn">' + (res.seg ? '此區隔' : '樣本') + '僅 ' + res.N + ' 位受訪者，檢定力很低，「不顯著」不代表沒有關聯。</div>' : '');
   }
 
   function renderMm(res){
-    const T = res.tests, alpha = res.alpha, aS = String(alpha).replace(/^0/, '');
+    const T = res.tests, alpha = res.alpha, aS = alphaText(alpha);
     const testable = T.filter(t => t.testable);
     const m = testable.length;
     const nFisher = testable.filter(t => t.usedMethod === 'Fisher').length;
     const nSmall = testable.filter(t => t.minExp < 5).length;
     const nRaw = testable.filter(t => t.p < alpha).length;
+    const bon = res.bon, nBon = testable.filter(t => t.p < bon).length;
     let html = cardHead(res, escapeHtml(res.nameA) + ' × ' + escapeHtml(res.nameB));
     html += smallNNotice(res) + noneNotice(res.noneA, res.nameA) + noneNotice(res.noneB, res.nameB) + lowNotice(res.lowA, res.nameA) + lowNotice(res.lowB, res.nameB);
 
@@ -2227,20 +2245,20 @@
     html += '<h4 class="sub-h">② 批次卡方檢定</h4>';
     html += '<div class="summary">共 <strong>' + T.length + '</strong> 組選項配對（可檢定 <strong>' + m + '</strong> 組），其中 <strong>' + nFisher +
       '</strong> 組使用 Fisher 精確檢定' + (res.method === 'auto' ? '（期望次數 &lt; 5 時自動採用）' : '') + '。p &lt; ' + aS + '：<strong>' + nRaw +
-      '</strong> 組；若各配對全無關聯，偶然也預期約有 <strong>' + (m * alpha).toFixed(1) + '</strong> 組達此標準。</div>';
+      '</strong> 組；若各配對全無關聯，偶然也預期約有 <strong>' + (m * alpha).toFixed(1) + '</strong> 組達此標準。<br>Bonferroni 校正後的標準是 ' + aS + ' ÷ ' + m + ' = ' + bonText(bon) + '，通過的有 <strong>' + nBon + '</strong> 組。</div>';
     const warns = [];
     if (m && nSmall / m > 0.5) warns.push('超過一半的配對期望次數 &lt; 5，Pearson 卡方的近似不可靠，請以 Fisher 精確檢定的 p 值為準。');
     if (res.method === 'pearson' && nSmall) warns.push('目前強制使用 Pearson 卡方，有 ' + nSmall + ' 組配對期望次數 &lt; 5，p 值可能失真。');
     if (warns.length) html += '<div class="notice notice-warn"><ul>' + warns.map(w => '<li>' + w + '</li>').join('') + '</ul></div>';
 
     html += '<h4 class="sub-h">③ 各「' + escapeHtml(res.nameA) + '」選項的傾向摘要</h4>';
-    html += '<p class="hint small">P(B|A) 為勾選 A 選項的人當中，也勾選 B 選項的比例；Lift ＝ P(B|A) ÷ P(B)，大於 1 代表比全體受訪者更常勾選。只列出 p &lt; α 者。</p>';
+    html += '<p class="hint small">P(B|A) 為勾選 A 選項的人當中，也勾選 B 選項的比例；Lift ＝ P(B|A) ÷ P(B)，大於 1 代表比全體受訪者更常勾選。只列出 p &lt; α 者；** 表示通過 Bonferroni 校正，* 表示只達到 p &lt; α。只有 ** 可以寫進結論。</p>';
     html += '<div class="sum-grid">' + res.optionsA.map((optA, i) => {
       const rows = T.filter(t => t.optA === optA);
       const nA = res.rowMarg[i];
       const up = rows.filter(t => t.testable && t.p < alpha && t.lift > 1).sort((x, y) => y.lift - x.lift);
       const down = rows.filter(t => t.testable && t.p < alpha && t.lift < 1).sort((x, y) => x.lift - y.lift);
-      const pill = t => escapeHtml(t.optB) + '〔Lift ' + fmtNum(t.lift, 2) + '｜' + fmtPct(t.condPct) + '｜' + pEq(t.p) + '〕';
+      const pill = t => escapeHtml(t.optB) + starOf(t.p, alpha, bon) + '〔Lift ' + fmtNum(t.lift, 2) + '｜' + fmtPct(t.condPct) + '｜' + pEq(t.p) + '〕';
       let inner = '';
       if (nA === 0) inner = '<div class="sum-none">無人勾選此選項，無法檢定。</div>';
       else {
@@ -2253,7 +2271,7 @@
     }).join('') + '</div>';
 
     html += '<h4 class="sub-h">④ Lift 熱圖</h4>';
-    html += '<p class="hint small">列為「' + escapeHtml(res.nameA) + '」，欄為「' + escapeHtml(res.nameB) + '」。格內上方為 Lift、下方為 P(B|A)；綠色為偏高、橘色為偏低；* 表示 p &lt; α。游標停在格子上可看完整數據。</p>';
+    html += '<p class="hint small">列為「' + escapeHtml(res.nameA) + '」，欄為「' + escapeHtml(res.nameB) + '」。格內上方為 Lift、下方為 P(B|A)；綠色為偏高、橘色為偏低；** 表示通過 Bonferroni 校正，* 表示只達到 p &lt; α。游標停在格子上可看完整數據。</p>';
     const head = '<tr><th></th>' + res.optionsB.map(b => '<th>' + escapeHtml(b) + '</th>').join('') + '</tr>';
     const body = res.optionsA.map(a => '<tr><th class="rowlabel">' + escapeHtml(a) + '</th>' + res.optionsB.map(b => {
       const t = T.find(x => x.optA === a && x.optB === b);
@@ -2261,7 +2279,7 @@
       const tip = a + ' × ' + b + '\n兩者皆勾選 ' + t.a + ' 人（A 共 ' + t.r1 + ' 人、B 共 ' + t.c1 + ' 人、N=' + t.N + '）' +
         '\nP(B|A)=' + fmtPct(t.condPct) + '，P(B)=' + fmtPct(t.overall) + '，Lift=' + fmtNum(t.lift, 2) + '\n' + t.usedMethod + ' p=' + fmtP(t.p);
       return '<td class="hm-cell" style="background:' + ratioColor(t.lift) + '" title="' + escapeHtml(tip) + '">' +
-        '<span class="hm-lift">' + fmtNum(t.lift, 2) + '<span class="hm-star">' + (t.p < alpha ? '*' : '') + '</span></span>' +
+        '<span class="hm-lift">' + fmtNum(t.lift, 2) + '<span class="hm-star">' + starOf(t.p, alpha, bon) + '</span></span>' +
         '<span class="hm-pct">' + fmtPct(t.condPct) + '</span></td>';
     }).join('') + '</tr>').join('');
     html += '<div class="table-scroll"><table class="ct-table hm-table"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>';
@@ -2270,22 +2288,23 @@
     const shown = sorted.slice(0, 30);
     html += '<h4 class="sub-h">⑤ 檢定結果長表（依 p 值由小到大，前 ' + shown.length + ' 組）</h4>';
     html += '<div class="table-scroll"><table class="ct-table"><thead><tr>' +
-      ['選項 A', '選項 B', '兩者皆勾選', 'P(B|A)', 'P(B)', 'Lift', '方法', 'Pearson χ²', 'p', '方向'].map(h => '<th>' + h + '</th>').join('') +
+      ['選項 A', '選項 B', '兩者皆勾選', 'P(B|A)', 'P(B)', 'Lift', '方法', 'Pearson χ²', 'p', '方向', '通過校正'].map(h => '<th>' + h + '</th>').join('') +
       '</tr></thead><tbody>' + shown.map(t => '<tr><td>' + escapeHtml(t.optA) + '</td><td>' + escapeHtml(t.optB) + '</td>' +
         '<td class="num">' + t.a + '</td><td class="num">' + fmtPct(t.condPct) + '</td><td class="num">' + fmtPct(t.overall) + '</td>' +
         '<td class="num">' + fmtNum(t.lift, 2) + '</td><td>' + t.usedMethod + '</td><td class="num">' + fmtNum(t.chi2, 2) + '</td>' +
-        '<td class="num">' + fmtP(t.p) + '</td><td>' + dirOf(t) + (t.p < alpha ? '（p&lt;α）' : '') + '</td></tr>').join('') +
+        '<td class="num">' + fmtP(t.p) + '</td><td>' + dirOf(t) + (t.p < alpha ? '（p&lt;α）' : '') + '</td><td>' + (t.p < bon ? '是' : '否') + '</td></tr>').join('') +
       '</tbody></table></div>';
-    html += '<p class="hint small">卡方統計量 df = 1。使用 Fisher 精確檢定的配對，p 值來自精確機率，「Pearson χ²」欄僅供參考。p 值未做多重比較校正，結果屬探索性用途。</p>';
+    html += '<p class="hint small">卡方統計量 df = 1。使用 Fisher 精確檢定的配對，p 值來自精確機率，「Pearson χ²」欄僅供參考。表中的 p 是校正前的數值，要小於 ' + bonText(bon) + ' 才通過 Bonferroni 校正。</p>';
     html += '<div class="row-actions tight"><button type="button" class="btn btn-secondary" data-role="dl-tests">下載完整檢定結果長表 CSV</button></div>';
     return html;
   }
 
   function renderSm(res){
-    const T = res.tests, alpha = res.alpha, aS = String(alpha).replace(/^0/, '');
+    const T = res.tests, alpha = res.alpha, aS = alphaText(alpha);
     const k = res.cats.length;
     const testable = T.filter(t => t.testable);
     const nSig = testable.filter(t => t.p < alpha).length;
+    const bon = res.bon, nBon = testable.filter(t => t.p < bon).length;
     let html = cardHead(res, escapeHtml(res.nameA) + ' × ' + escapeHtml(res.nameB));
     html += smallNNotice(res) + noneNotice(res.noneB, res.nameB) + lowNotice(res.lowB, res.nameB);
     if (k < 2) return html + '<div class="notice notice-warn">「' + escapeHtml(res.nameA) + '」在目前條件下只有 ' + k + ' 個類別，無法檢定。</div>';
@@ -2303,18 +2322,18 @@
     /* ② 檢定結果 */
     html += '<h4 class="sub-h">② 卡方獨立性檢定（每個選項各一次）</h4>';
     html += '<div class="summary">共 <strong>' + T.length + '</strong> 個選項（可檢定 <strong>' + testable.length + '</strong> 個），p &lt; ' + aS + '：<strong>' + nSig +
-      '</strong> 個；若全無關聯，偶然也預期約有 <strong>' + (testable.length * alpha).toFixed(1) + '</strong> 個達此標準。每個選項為「' + escapeHtml(res.nameA) + '（' + k + ' 類）× 是否勾選」的 ' + k + '×2 交叉表，df = ' + (k - 1) + '。</div>';
+      '</strong> 個；若全無關聯，偶然也預期約有 <strong>' + (testable.length * alpha).toFixed(1) + '</strong> 個達此標準。每個選項為「' + escapeHtml(res.nameA) + '（' + k + ' 類）× 是否勾選」的 ' + k + '×2 交叉表，df = ' + (k - 1) + '。<br>Bonferroni 校正後的標準是 ' + aS + ' ÷ ' + testable.length + ' = ' + bonText(bon) + '，通過的有 <strong>' + nBon + '</strong> 個。</div>';
     const warns = [];
     if (k > 2 && testable.some(t => t.smallCells)) warns.push('部分選項有期望次數 &lt; 5 的方格，卡方近似可能不準；Fisher 精確檢定只適用於 2×2，建議合併類別後再檢定。');
     if (k > 2 && res.method === 'fisher') warns.push('類別超過 2 個時一律使用 Pearson 卡方。');
     if (warns.length) html += '<div class="notice notice-warn"><ul>' + warns.map(w => '<li>' + w + '</li>').join('') + '</ul></div>';
     const sorted = T.slice().sort((x, y) => (x.p == null ? 2 : x.p) - (y.p == null ? 2 : y.p));
     html += '<div class="table-scroll"><table class="ct-table"><thead><tr>' +
-      ['選項', '全體勾選率', 'χ²', 'df', 'p', '方法', '最小期望次數', '結果'].map(h => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' +
+      ['選項', '全體勾選率', 'χ²', 'df', 'p', '方法', '最小期望次數', '結果', '通過校正'].map(h => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' +
       sorted.map(t => '<tr><td title="' + escapeHtml(t.full) + '">' + escapeHtml(t.option) + '</td><td class="num">' + fmtPct(t.overall) + '</td>' +
         '<td class="num">' + fmtNum(t.chi2, 2) + '</td><td class="num">' + (t.testable ? t.df : '—') + '</td><td class="num">' + fmtP(t.p) + '</td>' +
         '<td>' + escapeHtml(t.usedMethod) + '</td><td class="num">' + fmtNum(t.minExp, 1) + '</td>' +
-        '<td>' + (!t.testable ? '—' : (t.p < alpha ? '<span class="pill pill-up">顯著</span>' : '不顯著')) + '</td></tr>').join('') +
+        '<td>' + (!t.testable ? '—' : (t.p < alpha ? '<span class="pill pill-up">顯著</span>' : '不顯著')) + '</td><td>' + (!t.testable ? '—' : t.p < bon ? '是' : '否') + '</td></tr>').join('') +
       '</tbody></table></div>';
 
     /* ③ 傾向摘要 */
@@ -2345,7 +2364,7 @@
         '<span class="hm-pct">' + fmtPct(c.rate) + '</span></td>';
     }).join('') + '</tr>').join('');
     html += '<div class="table-scroll"><table class="ct-table hm-table"><thead>' + hHead + '</thead><tbody>' + hBody + '</tbody></table></div>';
-    html += '<p class="hint small">p 值未做多重比較校正，結果屬探索性用途。</p>';
+    html += '<p class="hint small">表中的 p 與 * 都是校正前的結果，屬探索性用途；是否通過 Bonferroni 校正請看②。</p>';
     html += '<div class="row-actions tight"><button type="button" class="btn btn-secondary" data-role="dl-tests">下載完整檢定結果 CSV</button></div>';
     return html;
   }
@@ -2373,21 +2392,21 @@
   }
   function testsCsv(res){
     const num = v => v == null ? '' : Number(v.toPrecision(6));
-    const aS = String(res.alpha).replace(/^0/, '');
+    const aS = alphaText(res.alpha);
     if (res.kind === 'mm'){
       const rows = [['題組A', '選項A', '原始選項A', '題組B', '選項B', '原始選項B', '區隔', 'N', 'A勾選人數', 'B勾選人數', '兩者皆勾選', 'A是B否', 'A否B是', '兩者皆否',
-        'P(B|A)', 'P(B)', 'Lift', '最小期望次數', '檢定方法', 'Pearson卡方', 'df', 'p', '方向', 'p<' + aS]];
+        'P(B|A)', 'P(B)', 'Lift', '最小期望次數', '檢定方法', 'Pearson卡方', 'df', 'p', '方向', 'p<' + aS, '通過Bonferroni校正(p<' + bonText(res.bon) + ')']];
       res.tests.forEach(t => rows.push([res.nameA, t.optA, t.fullA, res.nameB, t.optB, t.fullB, res.seg || '全部', t.N, t.r1, t.c1, t.a, t.b, t.c, t.d,
-        num(t.condPct), num(t.overall), num(t.lift), num(t.minExp), t.usedMethod, num(t.chi2), t.testable ? 1 : '', num(t.p), dirOf(t), t.testable ? (t.p < res.alpha ? '是' : '否') : '']));
+        num(t.condPct), num(t.overall), num(t.lift), num(t.minExp), t.usedMethod, num(t.chi2), t.testable ? 1 : '', num(t.p), dirOf(t), t.testable ? (t.p < res.alpha ? '是' : '否') : '', t.testable ? (t.p < res.bon ? '是' : '否') : '']));
       return csvOf(rows);
     }
     const rows = [['單選變數', '類別', '類別人數', '題組', '選項', '原始選項', '區隔', '類別內勾選人數', '類別內勾選率', '全體勾選率', '指標值', '調整後標準化殘差',
-      '方格是否顯著', '選項卡方', 'df', 'p', '檢定方法', '最小期望次數', '選項p<' + aS]];
+      '方格是否顯著', '選項卡方', 'df', 'p', '檢定方法', '最小期望次數', '選項p<' + aS, '選項通過Bonferroni校正(p<' + bonText(res.bon) + ')']];
     res.tests.forEach(t => res.cats.forEach((cat, i) => {
       const c = t.cells[i];
       rows.push([res.nameA, cat, res.catN[i], res.nameB, t.option, t.full, res.seg || '全部', t.a[i], num(c.rate), num(t.overall),
         c.index == null ? '' : Number(c.index.toFixed(1)), num(c.adjRes), c.sig ? '是' : '否', num(t.chi2), t.testable ? t.df : '', num(t.p), t.usedMethod, num(t.minExp),
-        t.testable ? (t.p < res.alpha ? '是' : '否') : '']);
+        t.testable ? (t.p < res.alpha ? '是' : '否') : '', t.testable ? (t.p < res.bon ? '是' : '否') : '']);
     }));
     return csvOf(rows);
   }
