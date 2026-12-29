@@ -19,7 +19,7 @@
     ["fa", /^fa_.*\.(xlsx|csv|omv)$/i, "因素分析資料"],
     ["seg", /^seg_.*\.(xlsx|csv|omv)$/i, "市場區隔資料"],
     ["segc", /^seg-cluster_(?!分數_).*\.xlsx$/i, "集群分析資料"],
-    ["result", /^(seg-cluster|seg-result|efa-result|cfa-result)_|^(前測)?樣本結構分析_|^知覺定位分析_|^對應分析_次數_|^正典相關分析_.*\.xlsx$|^目標市場選擇_.*\.xlsx$|^定位有效性與IPA_.*\.xlsx$|^(0-1資料表|欄名對照表|題組分析|交叉表|共同勾選次數表|卡方檢定結果|競爭圖)/i, "分析結果"],
+    ["result", /^(seg-cluster|seg-result|efa-result|cfa-result)_|^(前測)?樣本結構分析_|^知覺定位分析_|^對應分析_次數_|^正典相關分析_.*\.xlsx$|^目標市場選擇_.*\.xlsx$|^定位有效性與IPA_.*\.xlsx$|^聯合分析_.*\.(xlsx|csv)$|^(0-1資料表|欄名對照表|題組分析|交叉表|共同勾選次數表|卡方檢定結果|競爭圖)/i, "分析結果"],
     ["rreport", /_(EFA|CFA)報表.*\.txt$/i, "R 報表"],
     ["rcode", /\.R$/i, "R 程式碼"],
     ["report", /報告.*\.docx$/i, "報告"],
@@ -47,6 +47,7 @@
     "target":          { input: "file", kinds: ["segc", "seg"] },
     "ipa":             { input: "file", kinds: ["segc", "seg", "clean", "simclean"], prefer: /^seg-cluster_/i, avoid: /^(sim_)?clean_/i },
     "positioning":     { input: "file", kinds: ["segc", "clean", "simclean", "seg"], prefer: /^seg-cluster_/i, avoid: /^(?!.*(定位|品牌))/ },
+    "conjoint":        { input: "file", kinds: ["segc", "clean", "simclean", "seg"], prefer: /^seg-cluster_/i, avoid: /前測|pick|市場定義|市場範圍/i },
     "google-form":     { input: "file", kinds: ["word"] }
   };
   const segs = location.pathname.split("/").filter(Boolean).filter(s => !/\.html?$/i.test(s));
@@ -454,7 +455,7 @@
   const GEN = ["pickany", "segment-survey", "positioning-survey"].includes(PAGE);
   const REC_ON = !!CONF || GEN;
   const ORDER = ["pickany", "organizer", "simulate", "simulate-clean", "group-pca", "chisq", "canonical", "sample", "segment-survey",
-    "factor-analysis", "segment", "segmentation", "target", "positioning-survey", "ipa", "positioning", "google-form"];
+    "factor-analysis", "segment", "segmentation", "target", "positioning-survey", "ipa", "positioning", "conjoint", "google-form"];
   /* 同一份問卷衍生的檔案歸入同一份研究：去掉結尾的日期（問卷資料整理器加的 _20261129）與其後的份數 */
   const famOf = s => { let b = String(s || ""), prev; do { prev = b; b = b.replace(/_\d{8}(?:_\d+)?$/, ""); } while (b !== prev); return b; };
   const stemOf = name => {
