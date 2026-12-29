@@ -19,7 +19,7 @@
     ["fa", /^fa_.*\.(xlsx|csv|omv)$/i, "因素分析資料"],
     ["seg", /^seg_.*\.(xlsx|csv|omv)$/i, "市場區隔資料"],
     ["segc", /^seg-cluster_(?!分數_).*\.xlsx$/i, "集群分析資料"],
-    ["result", /^(seg-cluster|seg-result|efa-result|cfa-result)_|^(前測)?樣本結構分析_|^知覺定位分析_|^正典相關分析_.*\.xlsx$|^目標市場選擇_.*\.xlsx$|^定位有效性與IPA_.*\.xlsx$|^(0-1資料表|欄名對照表|題組分析|交叉表|共同勾選次數表|卡方檢定結果|競爭圖)/i, "分析結果"],
+    ["result", /^(seg-cluster|seg-result|efa-result|cfa-result)_|^(前測)?樣本結構分析_|^知覺定位分析_|^對應分析_次數_|^正典相關分析_.*\.xlsx$|^目標市場選擇_.*\.xlsx$|^定位有效性與IPA_.*\.xlsx$|^(0-1資料表|欄名對照表|題組分析|交叉表|共同勾選次數表|卡方檢定結果|競爭圖)/i, "分析結果"],
     ["rreport", /_(EFA|CFA)報表.*\.txt$/i, "R 報表"],
     ["rcode", /\.R$/i, "R 程式碼"],
     ["report", /報告.*\.docx$/i, "報告"],
@@ -46,7 +46,7 @@
     "segmentation":    { input: "file", kinds: ["seg", "clean", "simclean"], avoid: /前測|定位|pick/i },
     "target":          { input: "file", kinds: ["segc", "seg"] },
     "ipa":             { input: "file", kinds: ["segc", "seg", "clean", "simclean"], prefer: /^seg-cluster_/i, avoid: /^(sim_)?clean_/i },
-    "positioning":     { input: "file", kinds: ["clean", "simclean", "seg"], prefer: /定位|品牌/ },
+    "positioning":     { input: "file", kinds: ["segc", "clean", "simclean", "seg"], prefer: /^seg-cluster_/i, avoid: /^(?!.*(定位|品牌))/ },
     "google-form":     { input: "file", kinds: ["word"] }
   };
   const segs = location.pathname.split("/").filter(Boolean).filter(s => !/\.html?$/i.test(s));
